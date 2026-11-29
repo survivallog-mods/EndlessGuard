@@ -137,6 +137,7 @@ internal sealed class GuardTicker : MonoBehaviour
         try { ArrowTower.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Tower: " + e.Message); }
         try { TeslaCoil.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Coil: " + e.Message); }
         try { CoilLink.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker CoilLink: " + e.Message); }   // 必须在 TeslaCoil.OnStep 之后：行注入先于档位写入
+        try { DeviceRepairRule.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Repair: " + e.Message); }
     }
 }
 

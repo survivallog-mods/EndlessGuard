@@ -194,6 +194,8 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 
 **cfg 门**：`Defense.CoilLinkEnabled=false` → 下一次巡检按 1 档走还原，2 秒内生效（伤害回基础值，联动行随之消失）。总开关关闭沿用全 mod 现有约定：巡检停、本局已生效的档位保留、重启后干净，本功能不为它开例外。
 
+**修理规则覆盖（`DeviceRepairRule`，2026-11-29 作者实机反馈：线圈与升级过的沙包点「修理」耐久不涨）**：官方修塔先算材料，算不出来直接返回、不修不提示——`AE_RepairTowerDevice.Run`（0x31B1360）→ `TowerRepairMaterial.BuildCost`（0x29125F0）为空即返回 false。两条算料路都按设备配置 ID 查官方表：启用修理零件（GlobalSetting「TowerDeviceRepairPartItemId」.Params1 > 0）时 `GetUnits`（0x2913890）查「TowerDeviceRepairHpPerUnit」.Params3（「id:每件回耐久;…」），表 miss 按 0 件；未启用时 `ConfigManager.FindTowerDeviceRecipe`（0x2FE9200，唯一调用方即官方修理算料）按「产物→设备」查配方，派生等级行无对应产物必 miss。本 mod 注入的行（箭塔 99005、线圈 99006、派生等级行 99112..99155）全没登记——与咬伤规则（§2.7 fixwave6B）同一类问题。修法同套路：① GuardTicker 每 2 秒把本 mod 设备与派生行 id 幂等追加进 HpPerUnit 表（派生行照抄基础设备的值；箭塔/线圈取电锯 36004 的值——作者定；官方静态缓存检测原串变化后自动重析）；② `FindTowerDeviceRecipe` postfix：派生行查不到时返回基础设备的配方。与经验开关无关（可修理性不归 XP 门）。启动打一条 `[Repair] rule partItemId=… hpPerUnit="…" costRatio="…"` 取证，登记后打 `[Repair] hpPerUnit +N 条`。
+
 ## 3. 代码结构（规划，实现时落地）
 
 | 文件 | 职责 |
@@ -213,6 +215,7 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 | `CoilLink.cs` | 功能 7 运行时：2s 巡检、`AppliedTier` 档位状态、写配置行、调官方 `OnInit` 重读、行/组件漂移核对、收敛熔断、trace；联动悬停内容来源 `HoverLines` |
 | `DeviceHoverContent.cs` | 功能 7 悬停内容来源注册表：`Register(Provider)` / `IsCandidate` / `Build`（输入家具 → 若干行文本，换行拼接） |
 | `DeviceHeadBarExt.cs` | 功能 7 弹窗扩展：`FurnitureHeadBar.ShowHp` / `OnLogicUpdate` 两处 postfix + 自有文本节点（`EG_HoverExt`，`Obj_Name` 子节点）的创建/更新/清理 + 一次性布局取证 trace |
+| `DeviceRepairRule.cs` | 修理规则覆盖：本 mod 设备与派生行 id 追加进官方 HpPerUnit 表（每 2s 幂等复核）+ `ConfigManager.FindTowerDeviceRecipe` postfix（派生行回退基础设备配方）+ 一次性规则取证 trace |
 | `ModShared\WelcomeTip.cs` | 共享源码（csproj 链入，套件统一防盗署名） |
 
 ## 4. 配置项（com.local.survivallog.endlessguard.cfg）
@@ -283,6 +286,7 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
   - 功能 6 模型供货：postfix `BattleResource::LoadGameObject` ×3 重载（现行 RVA 见 ArrowTowerModel 类头 spike 结论；10-23 gamekb 的 0x2EE3910 已漂移）
   - 功能 7 悬停：postfix `FurnitureHeadBar::ShowHp(Int32,Int32,Boolean,Int32)`（0x3040070，**实机 11-26 构建 RVA**）
   - 功能 7 悬停：postfix `FurnitureHeadBar::OnLogicUpdate(Single)`（0x303BD10，**实机 11-26 构建 RVA**）
+  - 修理规则覆盖：postfix `ConfigManager::FindTowerDeviceRecipe(Int32)`（0x2FE9200，**实机 11-26 构建 RVA**；全游戏唯一调用方＝官方修理算料）；数据注入 GlobalSetting「TowerDeviceRepairHpPerUnit」.Params3（追加本 mod 设备与派生行）
   - 功能 7 非挂点调用：`TowerDeviceComponent::OnInit(Int32)`（0x30CC820，实机 11-26 构建 RVA；官方公开方法，由 `CoilLink` 巡检直接调用重快照组件攻击力，不走 Harmony）
 - **沦陷链地址**：ApplyFallenMapPoints 0x2649140 / RecomputeTier 0x265BB80 / OnDayChanged 0x26586F0 / OnCasualDayChanged 0x26578C0 / TrySealTradeAccess 0x2665FC0 / IsCampFallen 0x2654390
 - **洞察/刷货链地址**：ExploreDiscoveryTools.GetDiscoveryLv 0x2825E80 / EnsureRegistry 0x2825710 / GetInsightMapForCard 0x2826440；FurnitureLootManager.RefreshForCurrentMap 0x26D2DC0 / AppendDiscoveryWave 0x26D1BB0；GroundLootManager.RollAndSpawn 0x26E9D20 / SpawnForCurrentMap 0x26E9F50 / SpawnOneAnchor 0x26EA440；FurnitureLootTools.FillRandomLoot 0x283D600；DifficultyTools.RollExploreLootCopies 0x31BC080
@@ -306,6 +310,7 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 - 2026-10-30 功能 5/6（设备经验升级+箭塔）落地（Task 1-8 分八次提交，机制记录见 §2.7/§2.8）：曲线/账本/四锚点/巡检熔断/悬停/四表注入/程序化模型/动画弹道，单测随 Task 1/4/8 逐层入库（DeviceXpMath/DeviceXpStore/ArrowTowerFxMath 三组契约测试）。
 - 2026-10-30 Task 9 cfg 收尾：spec §3.5 全表 13 键接进 `Defense.*`（EndlessGuardPlugin.Load 绑定，DeviceXpRuntime 属性直取 ConfigEntry.Value；步长类经巡检 2 秒重算，`MaxLevel` 夹在 [1,5] 只封顶今后升级）；`Defense.XPEnabled` 门（XpOn()）贯穿四锚点+悬停+巡检，XP 关时塔 FX 喂养照走。DeviceXpMath 成长函数步长/上限参数化（可选参数默认值=spec 定值，老调用零改动）。文档三件（README/DESIGN/CHANGELOG）同步；版本号留作者定号（csproj 不动）。
 - 2026-11-29 功能 7（磁暴线圈联动增伤 + 悬停弹窗扩展）落地（Task 1-4，机制记录见 §2.9）：纯数值内核 `CoilLinkMath`（单测 +40）/ 状态式巡检写配置行 + 官方 `TowerDeviceComponent.OnInit` 重读（`CoilLink`，零组件直写、稳态零写入、收敛熔断）/ 悬停自有节点与两处 postfix（`DeviceHoverContent` + `DeviceHeadBarExt`，取代已退役的"补推 1114"名字通道，§2.7 第 4 点旧表述同步纠正）；新增 cfg `Defense.CoilLinkEnabled`；csproj 补三个 interop 引用（`UnityEngine.UI` / `UnityEngine.UIModule` / `UnityEngine.TextRenderingModule`）。文档三件（README/DESIGN/CHANGELOG）与 moddeps（harmony +2、apis +1）同步。**全部运行时行为（巡检写行、官方重读、悬停节点显示与布局）尚未实机验证**，待作者按 spec §8 九步实机；布局常量（4px 间距/字号/宽 240）等第 1 步取证后微调；版本号留作者定号（版本号不动）。
+- 2026-11-29 实机验证反馈两项修复：① 联动行文案改为相对原伤害的总量（2 台 120% / 3 台 150% / 4 台 200% / 5 台 300%，作者更正，推翻此前「+增量」写法；spec §5.3 同步）；② 修理规则覆盖 `DeviceRepairRule`（线圈、箭塔与升级设备点「修理」耐久不涨，机制见 §2.9 末）。
 
 ## 10. 防盗署名气泡（套件统一）
 
