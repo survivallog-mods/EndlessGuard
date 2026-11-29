@@ -9,6 +9,7 @@ namespace SurvivalLog.EndlessGuard;
 internal static class TeslaCoil
 {
     internal const int Id = 99006;
+    internal const int BaseAttack = 24;
     internal const string ResName = "P_TeslaCoil";
     internal static readonly int[] Materials = { 20004, 20004, 20004, 20005, 20005, 20002 };   // 铁皮×3+木片×2+碎玻璃
 
@@ -103,7 +104,7 @@ internal static class TeslaCoil
         t.MaxAttackers = 2;
         t.IsWalkThrough = true;
         t.ExclusiveCharacter = 0;
-        t.Attack = 24;
+        t.Attack = BaseAttack;
         t.AttackInterval = 2.2f;
         t.AttackRange = 6f;
         t.BurstCount = 1;

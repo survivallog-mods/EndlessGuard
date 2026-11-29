@@ -73,6 +73,19 @@
       <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\UnityEngine.AIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- 悬停弹窗扩展（DeviceHeadBarExt）：uGUI 文本节点所需 -->
+    <Reference Include="UnityEngine.UI">
+      <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <!-- fixwave6：官方模型根契约类型（ShowState/ModelAnimator/StateChild/SpecChild，GameCore.Scripts）在 AOT 互操作集 -->
     <Reference Include="AOT">
       <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\AOT.dll</HintPath>

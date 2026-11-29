@@ -15,6 +15,7 @@
 4. **生存规划扩展**（ExtendScavengePlans）：注入 11 条拾遗系列新条目（超市拾遗·六~十 / 医院踏勘·三~五 / 学校摸排·三~五），D100-D300 每 20 天一条——**内容层**扩池解锁新物品（物资份数完全按官方"探索物资"难度，2026-10-25 作者定案撤数量层），给无尽后期持续供给 + 生存点回收（全买 494 点）。
 5. **设备经验升级**（DeviceXp*，spec `docs/superpowers/specs/2026-10-30-defense-upgrade-arrowtower-design.md`）：五件防御设备（沙包 36001/尖刺 36002/电网 36003/电锯 36004/箭塔 99005）打怪承伤攒经验逐级成长，悬停可见等级进度（§2.7）；
 6. **新防御设备：箭塔**（ArrowTower*，同 spec §4）：ID 99005 四表内存注入的高攻速射单体玻璃塔 + 程序化木塔模型 + 索敌动画与追踪箭矢（§2.8）。
+7. **磁暴线圈联动增伤**（CoilLink*，spec `docs/superpowers/specs/2026-11-29-coil-link-damage-design.md`）：在场磁暴线圈按台数分档提高全部线圈伤害（2 台 120% … 5 台 300%，封顶 5 台，不看距离），改配置行 + 官方 `OnInit` 重读生效、零组件直写；悬停弹窗新增一行联动提示（自有节点，不走名字通道）（§2.9）。
 
 配合逻辑：功能 1-3 保供给线（有图可去），功能 4 保产出线（去了有货、越买越富、点数有处花），功能 5-6 保防线（守得住、守得久——后期尸潮强度下防御设备从"一次性消耗品"变成长线养成）。
 
@@ -141,7 +142,7 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 1. **纯数值内核**（DeviceXpMath.cs，零游戏依赖、单测 101/101）：等级曲线=累计阈值 `{1200,3600,8400,16800}`（"阈值即到达"，一波普通尸潮升不满）；成长复利一律 `Math.Pow`、取整一律 `AwayFromZero`。成长步长/等级上限 Task 9 全部参数化（可选参数默认值=spec §3.5 定值），cfg 直传：武器类攻 `×(1+WeaponAtkStep)^lv`（默认 0.15）、间隔 `×(1−WeaponIntervalStep)^lv`（默认 0.08，下限 0.6×base 不入 cfg）、耐久 `+base×HpStepRatio`（武器 0.30/沙包 0.25/箭塔 0.15 定值）、受伤 `×DefFactor^lv`（武器 0.90/沙包 0.88；箭塔恒 1=无减伤成长）、箭塔射程 `+0.55 格/级`（Lv1 3.0→Lv5 5.2）。
 2. **四锚点 Harmony**（DeviceXpRuntime.cs，逐类自动装配、全 try/catch + trace）：① `FurnitureDurabilityComponent.TakeDamage(int,bool,string,bool)` prefix 缩伤害（ref 写回截断取整；isRepair 不缩）+ postfix 按实掉血入账（沙包 ×2）；② `TowerCombatManager.FireDevice(Furniture, TowerDeviceComponent, IReadOnlyList<long>)` 前缀快照目标 HP、后缀按 `attack×count` 入账 + 快照存活→现在 ≤0 者逐个击杀追加（50%；HP 两次读数均有效才计，防幻影击杀），并 raise 托管侧 `DeviceFired(long,Vector3,long)` 事件（T8 弹道/动画消费）；③ `ApplyZombieBite(Zombie)` 反伤入账（尖刺 CounterDamage）；④ `HitZombieByWreck` 残骸撞尸入账。列表强转兜底链（List→IReadOnlyCollection→告警不记账）消除武器经验静默归零。
 3. **账本 + 巡检对账**（DeviceXpStore.cs + OnStep）：设备键=`(存档槽 GetLastPlayFileName, 家具配置 id, 格子坐标 "x,z")`（不可达退化实例 id）；条目 `{xp,lv}`，原子写（tmp+rename）+损坏容错，路径 `BepInEx/plugins/EndlessGuard_data/device_levels.json`——**mod 本地 JSON，零游戏存档写入**，删 dll 读档即还原官方数值。入账只置脏，GuardTicker 每 2s 统一落盘；巡检同时做读档重放：逐台比对 live 组件值与"账本等级+首见基线"的目标值，漂移才 ApplyLevel 重放（幂等收敛），**cfg 步长改动同经此通道 2 秒内自动重算已升级设备**。校准熔断器（RecalFuse）：连续 3 步不收敛即停（封死官方钳制 MaxDurability 时的每 2s 回血循环），槽切换复位。
-4. **升级生效与展示**：ApplyLevel 直写 `TowerDeviceComponent.Attack/AttackIntervalSeconds`（+箭塔 `AttackRangeSqr`=TargetRange²）与 `FurnitureDurabilityComponent.AddMaxDurability/AddCurrentDurability`（正增量回满=升级满血语义）；基线"首见即拍"先于任何改写。悬停（DeviceXpHover）postfix 挂 `Furniture.PushTowerDeviceHoverName(bool)`（反汇编逐指令实证显示名通道=NotifyInstance 0x45A→AgentModel.Furniture_SetDisplayName，可写），同通道重推「名称 Lv.N · 升级 x/y」（满级 MAX）。
+4. **升级生效与展示**：ApplyLevel 直写 `TowerDeviceComponent.Attack/AttackIntervalSeconds`（+箭塔 `AttackRangeSqr`=TargetRange²）与 `FurnitureDurabilityComponent.AddMaxDurability/AddCurrentDurability`（正增量回满=升级满血语义）；基线"首见即拍"先于任何改写。悬停（DeviceXpHover）postfix 挂 `Furniture.PushTowerDeviceHoverName(bool)`（反汇编逐指令实证显示名通道=NotifyInstance 0x45A→AgentModel.Furniture_SetDisplayName，可写），**不再经该通道重推**「名称 Lv.N · 升级 x/y」（满级 MAX）——旧"补推 1114"已退役：2026-10-31 退役时记为"通道对增写已死、增强文本从未出现"（记录在 `DeviceXpHover.cs` 类头，该文件按 spec 非目标未改），2026-11-29 复核推翻该判断：通道可写，作者观察到的症状是"有时生效有时不生效、与官方名来回切换"。成因：每次隐藏悬停条（`Furniture_HideHeadBar` → `HideHp`）都按配置行名字重置 `_baseName`（`SetName`/`SetDisplayName`/`SetCustomName` 三个写入方同此），补推的名字被冲掉，根因见 §2.9；该后缀现在只作悬停事件触发器打 trace（`[XP] hoverinfo`），等级文本改由派生配置行的名字本身承载。悬停弹窗扩展的现行设计（自有节点）见 §2.9。
 
 **cfg 门（Task 9）**：`Defense.XPEnabled=false` → `XpOn()` 门让全部 XP 补丁早退（无入账/无减伤写回/无对账/悬停官方原名），账本冻结不改写；已生效属性本局保留，重启读档还原官方原厂值。箭塔 FX 喂养（NoteTower）在 XP 关时照走——特效属塔本体，归 `Defense.ArrowTowerEnabled` 管。其余旋钮（倍率/阈值缩放/等级上限/各类步长）读侧直取 `ConfigEntry.Value`：改值即刻生效，步长类经巡检 2 秒内重算；`MaxLevel` 只封顶今后升级（只升不降裁决，已超上限的账本等级属性保留，调回自动续上）。
 
@@ -150,6 +151,48 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 1. **四表内存注入**（ArrowTower.cs，ScavengePlans 同款巡检模式）：`Config_TowerDevice`（攻 14/间隔 1.5s/射程 3.0/单体 MaxHitTargets=1/可被 3 尸咬/HP 100=电锯一半/耗电 6/箭矢不减速）+ `Config_Furniture`（结构字段全量照抄 36004 电锯行，仅覆盖名称/ResName=P_Tripo05/HP/耗电）+ `Config_Item`（包裹，TargetFurnitureID=99005，UseAction 复用官方拆封动作 100026004）+ `Config_ProductionList`（配方=木片×2+铁皮+碎玻璃，defense_exp=25）。ID 取 **99xxx 预留段**（作者裁决：紧贴官方空位必撞号）。`Config_DefenseLv.Lv4.unlock_recipes [403]→[403,99005]`（与电锯同档）。行级幂等 upsert + 五 dict 哨兵复查（官方 Initialize 重建表后自动重放）；全列表字段非 null（官方消费方直读 .Count）。
 2. **程序化模型**（ArrowTowerModel.cs，spec §4.3 v2 精致版）：约 60 图元/≈900 面内存拼装木质望塔（石基+挑台+垛口+四坡顶+旗），材质克隆已放置设备 URP 材质改色（三级降级链：克隆→Shader.Find→Sprites/Default）。**Spike 结论**（对 10-29 build 逐指令核读）：`BattleResource` 缓存是归还复用池（TryGetCache=弹出非查询），直接 StorePrefab 我方模板会被 AddCache 杀掉——故改为 **Harmony postfix 挂三个 `LoadGameObject` 重载**：path 含「P_Tripo05」且 `__result==null`（miss 返 null 不抛）时补发模板 Instantiate 并镜像命中路径后处理（`__result` ref 回写 + IsByRef 静态核验）；失败两态隔离（补丁漂移→官方兜底盒+告警，postfix 异常→原样放行）。锚点「Head」（旋转弩机）/「Flag」（旗）为根的直接子物体，供 T8。
 3. **动画与弹道**（ArrowTowerFx.cs + ArrowTowerFxMath.cs，纯函数单测）：per-frame MonoBehaviour（双构造器 + public 生命周期，interop 桥接红线）；待机弩机 ±15° 正弦扫描、旗 ±16° 摆动；订阅 DeviceFired 索敌转向（120°/s 上限，待机/追踪共用 world→local yaw 换算）+ 0.2s 后坐；**追踪式箭矢=必命中表现层**（伤害在 FireDevice 内即时结算，箭只追目标实时位置，0.25s 上限/死亡飞最后已知点，并发 ≤8）。升级脉冲经 RenderPulse() 队列转投（Head 缩放 0.6s，emissive 不可靠裁决见类头⑥）。整组件门=**仅 `Defense.ArrowTowerEnabled`**（FX 属塔本体；总开关关时模型 Supply 拒供天然静默）。
+
+### 2.9 功能 7：磁暴线圈联动增伤 + 悬停弹窗扩展（2026-11-29 实现，Task 1-4）
+
+规则【作者决议】（spec §2）：在场磁暴线圈（99006）有几台就算几台——不看距离、楼层；封顶 5 台，全部线圈共用同一档位；只有 1 台时没有 buff，拆到只剩 1 台 buff 消失。"在场"判定【实现裁定】：当前世界里已安装且未销毁的线圈家具——断电、损坏待修、已落地未完工但还立着的照算（"存在就算"），未拆封的包裹（物品不是家具）与已销毁的不算（九步清单未覆盖这些状态，交付时另列三条显式检查）。档位数值写死在代码里（`CoilLinkMath.Multipliers`），不进 cfg：
+
+| 在场台数 N | 1 | 2 | 3 | 4 | 5（及以上） |
+|---|---|---|---|---|---|
+| 伤害倍率 | ×1.0 | ×1.2 | ×1.5 | ×2.0 | ×3.0 |
+| 相当于 | 100% | 120% | 150% | 200% | 300% |
+| 线圈单发攻击（基础 `TeslaCoil.BaseAttack`=24） | 24 | 29 | 36 | 48 | 72 |
+
+实证基线（spec §3）：反汇编 11-19 知识库版，并与实机 11-26 构建逐指令归一化比对，35 个相关方法全部一致；**本节地址为实机 11-26 构建 RVA**，非页首 10-23 基线。机制五层：
+
+1. **纯数值内核**（CoilLinkMath.cs，零游戏依赖，单测 40/40）：台数→档位（夹到 1..5）→倍率 / 加成百分比 / 含 buff 攻击力 / 联动行文案；取整一律 `AwayFromZero`；基础攻击 ≤0 原样返回（不做乘法）。基础攻击单源=`TeslaCoil.BaseAttack`（原 `InjectTower` 里写死的 24 提成常量，`TeslaCoil` 与 `CoilLink` 同引）。天赋不受影响：官方公式"攻击力 × (1 + 天赋比例)"，buff 在攻击力里，天赋照常叠在最外层。
+2. **状态式巡检：写行 + 官方重读**（CoilLink.cs）：逻辑状态只存一个数（另有只在病态下才写入的熔断表）**`AppliedTier`（当前已写入的档位，初值 1）**——buff 是否生效、生效到哪一档的唯一事实，伤害与悬停行都读它。`GuardTicker` 每 2 秒调一次 `CoilLink.OnStep()`，排在 `TeslaCoil.OnStep` 之后（行注入必须先于档位写入），每步依次：
+   - ① 就绪门：总开关关 / 世界未建（主菜单、读档半程）/ Agent 列表空 = 整步跳过，不改档位；② 枚举在场线圈（自带一份：`GetAllAgent()` 滤 `IsDead` → `TryCast<Furniture>` → 基础行=线圈 id；线圈不在经验名单，`DeviceXpRuntime.DevicesInPlay` 枚举不到它）；③ 目标档位 `TargetTier(N, CoilLinkEnabled)`——开关关恒 1 档（=还原），期望攻击力 `BoostedAttack(BaseAttack, 档位)`；④ 取线圈 `Config_TowerDevice` 行（拿不到=返回，不改档位）。就绪探测/枚举/取组件/总开关门四个助手是 `DeviceXpRuntime` 同款 private 成员的照抄副本（spec §6：该文件不改）。
+   - **行漂移核对**：行的 `Attack` ≠ 期望 → 重写行。常态零写入；官方重建配置表后 `TeslaCoil.Inject` 把行拍回基础值时由它修回，已在线圈不受影响。
+   - **组件漂移核对**：逐台 `TowerDeviceComponent.Attack` ≠ 期望 → 调官方 `TowerDeviceComponent.OnInit(99006)`（0x30CC820）重读。依据（spec §3.2）：组件攻击力（+0x44）**只有一个官方写入方 `OnInit`**——从配置行重快照全部数值，同时重掷间隔抖动、重读间隔天赋、把开火计时器（+0x7C）复位；方法内无事件注册，可重复调用（本仓升级路径 `DeviceXpRuntime.ReinitFromRow` 已在运行中调用）。开火 `TowerCombatManager.FireDevice`（0x290BE40）开头只读组件攻击力，全程不写。
+   - **写入与还原不设单独路径**：档位一变，行先被行核对重写，随后全部在场线圈的组件值都与期望不符，组件核对自然让官方把每台重读一遍（等价于 spec §4.3"写行 → 逐台 OnInit → 记档位"）；之后新落地的线圈官方建组件时读到的行已含 buff，不用管。
+   - **trace**：档位变了打 `[Coil] link N=<台数> tier=<档位> ×<倍率> atk <旧>→<新> reinit=<本次重读台数>` 并记 `AppliedTier`；档位没变但本轮有写入打 `[Coil] link fix N=<台数> atk <行旧值>→<期望> reinit=<本次重读台数>`。稳态（台数不变）零写入、零 trace；写入只发生在档位变化（放、拆、损毁线圈，切换开关，进档后台数与已记档位不同）或漂移修复时。
+   - **收敛熔断**（`_unconverged`：线圈 InstanceId → 当时的期望值）：官方 `OnInit` 之后组件攻击力仍 ≠ 期望的线圈（只有游戏更新破坏了「OnInit=行值」才会出现）记入表，同一期望值下不再对它重读、只留一条 trace——否则每 2 秒全部重读、开火计时器被反复复位（间隔 2.2 秒 > 巡检 2 秒 = 线圈几乎不开火）；期望值变化（档位变）自动重试，表超 256 条清空。
+3. **为什么稳 / 代价**（spec §4.6/§4.7）：组件值的写入方仍然只有官方 `OnInit`，mod 只写配置行（行是进程内存态）；没有每发动作、没有"改了再改回去"，不存在两个写入方抢同一个值；官方任何时候重建组件（读档、修理、重进）读到的行都已是含 buff 的值。零存档写入：`AgentConfigId` 不变，组件攻击力不进存档（塔设备存档数据只存开火计时器 `TowerAttackTimerSeconds`），拆 mod 无痕。代价：识别延迟最长 2 秒（最多一发按旧档位结算）；档位变化那一刻全部线圈的开火计时器被官方 `OnInit` 复位一次，各最多延后一发；面板/图鉴里读这一行攻击力的数字随档位变化（=当前实际值）。备选（未选，spec §4.8）：直接写各线圈组件攻击力 + 挂 `OnInit` 后缀补贴——mod 成为组件值的第二个写入方，违背 fixwave2 原则，还要自己维护"哪些线圈被改过"。
+4. **不碰的东西**：官方伤害公式与扣血逻辑零接触——`Zombie.TakeHpDamage`（0x318DA60）是公共扣血入口（燃烧瓶、尖刺反伤、残骸撞击都走它），不挂不改，现有 `ZombieTakeHpDamagePatch` 保持只读；`DeviceXpRuntime.cs` / `DeviceXpHover.cs` 未改，伤害部分零新增挂点；连发数、攻击间隔、射程、目标数、耗电的配置值都不变；线圈不在经验名单，本功能不受 `Defense.XPEnabled` 影响。
+5. **悬停弹窗扩展：自有节点**（DeviceHoverContent.cs + DeviceHeadBarExt.cs）：
+   - **根因**（旧"补推 1114"退役，纠正 §2.7 第 4 点旧表述）：悬停弹窗是 uGUI 头条 `FurnitureHeadBar`（不是 WebUI）。悬停 = `Furniture.OnShowName`（0x3153BC0）→ 通知 1019 → `FurnitureHeadBar.ShowHp(hp, max, showName: true)`（0x3040070）→ `Obj_Name` 激活；离开 = 通知 1013 → `Furniture_HideHeadBar`（0x2FBC140）→ `HideHp` → `Obj_Name` 失活并**用配置行名字重置名字**。名字存储 `_baseName` 的三个写入方（`SetName`/`SetDisplayName`/`SetCustomName`）都从配置行名字或玩家自定义名重新推导——旧方案"官方推完再补推"每次隐藏都被这个重置冲掉，下次显示又是官方名，这就是作者看到的"有时生效有时不生效、与官方名来回切换"的根因；且普通悬停不触发通知 1114，只有掉血、损坏路径才推送，所以补推只在挨打后恰好生效；它推翻了 2026-10-31 记录里"通道对增写已死"的判断。
+   - **现行做法**：不在名字通道里加字。`DeviceHeadBarExt` 在 `Obj_Name` 下挂一个**自有文本节点**（名 `EG_HoverExt`，独立前缀——官方若按名搜 `Obj_Name` 子节点不会误中），照官方先例 `NewTagRowText`（0x303B450）克隆 `Text_Name.gameObject` 后改属性（继承字体/材质/描边或阴影/层；关 BestFit、字号=`Text_Name.fontSize`、横纵溢出均 Overflow、居中、金色 `#FFC94D`、`raycastTarget=false`；锚点=Obj_Name 上边中点、枢轴=下边中点、高出 Obj_Name 顶边 4px、宽 240、高=`preferredHeight`、缩放取名字文本的 localScale）。只写自有节点，`Text_Name` 与官方节点只读。**节点是 `Obj_Name` 的子节点，官方代码不认识它、从不改写：官方显示名字它就在、隐藏名字它就没**——显隐自动同步，不存在"事后重推"，也就不存在事件顺序问题。
+   - **内容来源注册表** `DeviceHoverContent`：往弹窗里加内容的唯一入口——`Register(Provider)`（输入家具，输出若干行文本），`Build` 按登记顺序取非空行以 `\n` 拼接，单来源异常落 trace 后继续下一个。受理对象 `IsCandidate` = 官方四件套 + 箭塔 + 线圈及其派生行；普通家具不登记、不建节点。首个来源 = `CoilLink.HoverLines`：只读 `AppliedTier`，悬停的是线圈、未销毁、`AppliedTier` > 1 才输出一行「联动 N 台 · 伤害 X%」（台数封顶显示 5），否则为空（节点隐藏，弹窗和现在一模一样）。显隐【实现裁定】：联动行跟随官方名字显隐，不单独判定鼠标是否悬停（单独判定要再加两处挂点并自己同步显隐，反而引入不稳定）；官方对防御设备只在悬停时显示名字，损毁瞬间那一下的短暂显示由"未销毁"条件挡掉。
+   - **两处 Harmony postfix**（`AccessTools.Method` 钉死参数类型，逐类自动装配，各自 try/catch 落 trace、同文只打首条）：① `FurnitureHeadBar.ShowHp(Int32,Int32,Boolean,Int32)`（0x3040070）——第三参 `showName` 为真时当帧反查家具（`showInstanceId` → `AgentModelManager.GetAgentModel` → `logicInstanceId` → `AgentManager.GetAgent` → `Furniture`，任一步失败取空），受理设备才登记头条（登记表键=`bar.Pointer`）并立即写入，**首帧就正确**，没有"先出弹窗再蹦出一行"；② `FurnitureHeadBar.OnLogicUpdate(Single)`（0x303BD10）——每个头条每帧都会调到这里：未登记的一次字典查询即出；登记的头条在名字块可见期间每 0.2 秒至多重取一次内容（档位变化后 0.2 秒内行更新）；登记表清扫至多每 2 秒一次（每 64 次调用才读一次时间），头条销毁则登记项移除（节点随头条销毁）。通用规则：文本与上次相同且节点仍在时不写（节点被外部销毁则重建重写；写入失败的文本在变化前不重试，不每 0.2 秒重抛一次）；内容由空变非空时建节点、由非空变空时隐藏节点；非空时**先激活节点再写文本与尺寸**（防克隆体自带组件的 OnEnable 回写）；头条被官方转给非受理家具时旧行当场隐藏。
+   - **裁定与退化**：悬停行**不判总开关**——它是"已生效档位"的只读显示，总开关运行中关掉后 buff 本局仍在（全 mod 现有约定），隐藏行会误报实际状态；开局即关则档位恒 1、无行可显。`ShowHp` 后缀没挂上 → 头条不登记、联动行不出现；`OnLogicUpdate` 后缀没挂上 → 行在悬停开始那帧正确，但悬停期间不会中途更新。两种退化都不闪。
+   - **一次性取证**：本会话首次悬停到受理设备时（反查成功且为受理设备即打，不依赖联动行、也不依赖节点已建——单台线圈无行无节点照样取证）打一条 `[Hover] node layout: showId=… logicId=… cfg=…`（先标明头条与家具，随后是 `Obj_Name` / `Text_Name` 的 rect 宽高、锚点、枢轴、本地缩放，名字的字号、BestFit 开关与上下限、对齐、两个溢出模式、颜色，末尾附两者各自的组件类型名清单），供实机微调布局常量（4px 间距 / 字号 / 宽 240）；反查家具得空则打一条 `[Hover] resolve fail showId=…`（同文去重）——补丁没挂上时这两种行都不会出现，据此区分；头条 prefab 在加密资源里，布局只能实机量。
+
+**悬停稳定性对照**（spec §5.5）：
+
+| 官方行为 | 对我方节点的影响 |
+|---|---|
+| 重写名字（`SetName`、`SetDisplayName`、`SetCustomName`） | 无，官方只写 `Text_Name` |
+| 悬停进出、掉血降档、切楼层、过场隐藏 | 节点是 `Obj_Name` 子节点，自动同步 |
+| 紧凑样式的透明度与缩放（防御位 `SlotType=10` 头条固定：`Obj_Name` 上 `CanvasGroup` 透明度 0.5、缩放 0.7，`SetTowerDeviceCompactStyle` 0x303F3F0 仅建条时调用一次） | 继承，观感一致 |
+| 头条销毁、模型重建 | 节点随之销毁，新头条首次显示内容时重建 |
+| 官方标签行（`EnsureTagRow` 0x3038F40，也挂在 `Obj_Name` 下） | 各自独立节点，一上一下 |
+
+**cfg 门**：`Defense.CoilLinkEnabled=false` → 下一次巡检按 1 档走还原，2 秒内生效（伤害回基础值，联动行随之消失）。总开关关闭沿用全 mod 现有约定：巡检停、本局已生效的档位保留、重启后干净，本功能不为它开例外。
 
 ## 3. 代码结构（规划，实现时落地）
 
@@ -166,6 +209,10 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 | `ArrowTower.cs` | 功能 6：99005 四表注入 + 防线 Lv4 解锁登记（幂等+哨兵重放） |
 | `ArrowTowerModel.cs` | 功能 6：程序化木塔 prefab + LoadGameObject×3 postfix 供货（spike 结论在类头） |
 | `ArrowTowerFx.cs` / `ArrowTowerFxMath.cs` | 功能 6：索敌动画/后坐/追踪箭矢逐帧层 + 其纯函数内核（单测直测） |
+| `CoilLinkMath.cs` | 功能 7 纯数值内核：在场台数→档位→倍率/加成百分比/含 buff 攻击力/联动行文案（零游戏依赖，单测直测 40 项） |
+| `CoilLink.cs` | 功能 7 运行时：2s 巡检、`AppliedTier` 档位状态、写配置行、调官方 `OnInit` 重读、行/组件漂移核对、收敛熔断、trace；联动悬停内容来源 `HoverLines` |
+| `DeviceHoverContent.cs` | 功能 7 悬停内容来源注册表：`Register(Provider)` / `IsCandidate` / `Build`（输入家具 → 若干行文本，换行拼接） |
+| `DeviceHeadBarExt.cs` | 功能 7 弹窗扩展：`FurnitureHeadBar.ShowHp` / `OnLogicUpdate` 两处 postfix + 自有文本节点（`EG_HoverExt`，`Obj_Name` 子节点）的创建/更新/清理 + 一次性布局取证 trace |
 | `ModShared\WelcomeTip.cs` | 共享源码（csproj 链入，套件统一防盗署名） |
 
 ## 4. 配置项（com.local.survivallog.endlessguard.cfg）
@@ -184,6 +231,7 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 | `Defense.SandbagHpStepRatio` / `SandbagDefFactor` | 0.25 / 0.88 | 沙包每级血/受伤系数 |
 | `Defense.TowerRangeStep` | 0.55 | 箭塔射程每级 +格数（箭塔 HP 步长 0.15 与减伤 1.0 为 §4.1 裁定值，不入 cfg） |
 | `Defense.ShowLevel` / `ArrowTowerEnabled` | true / true | 悬停等级显示 / 箭塔注入开关（Task 5/6 绑定） |
+| `Defense.CoilLinkEnabled` | true | 磁暴线圈联动增伤开关：在场线圈 2 台 120%、3 台 150%、4 台 200%、5 台 300%（封顶 5 台，不看距离；档位数值写死不进 cfg）；false=下一次巡检按 1 档还原，2 秒内伤害回基础值、联动行消失 |
 
 剥倒计时 tag 无条件执行、物资份数完全按官方"探索物资"难度档（2026-10-25 作者定案：StripPendingFallTags/RichnessStep 撤除）；旧 cfg 文件里的孤儿键 BepInEx 自动忽略，无需手清。
 
@@ -233,6 +281,9 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
   - 功能 5 四锚点（2026-10-30，签名钉死见 DeviceXpRuntime 类头）：prefix `FurnitureDurabilityComponent::TakeDamage(Int32,Boolean,String,Boolean)`；postfix `TowerCombatManager::FireDevice(Furniture,TowerDeviceComponent,IReadOnlyList<Int64>)` / `TowerCombatManager::ApplyZombieBite(Zombie)` / `TowerCombatManager::HitZombieByWreck(Furniture,Zombie,Int32,Boolean)`
   - 功能 5 悬停：postfix `Furniture::PushTowerDeviceHoverName(Boolean)`（0x306AAB0，10-23 RVA）
   - 功能 6 模型供货：postfix `BattleResource::LoadGameObject` ×3 重载（现行 RVA 见 ArrowTowerModel 类头 spike 结论；10-23 gamekb 的 0x2EE3910 已漂移）
+  - 功能 7 悬停：postfix `FurnitureHeadBar::ShowHp(Int32,Int32,Boolean,Int32)`（0x3040070，**实机 11-26 构建 RVA**）
+  - 功能 7 悬停：postfix `FurnitureHeadBar::OnLogicUpdate(Single)`（0x303BD10，**实机 11-26 构建 RVA**）
+  - 功能 7 非挂点调用：`TowerDeviceComponent::OnInit(Int32)`（0x30CC820，实机 11-26 构建 RVA；官方公开方法，由 `CoilLink` 巡检直接调用重快照组件攻击力，不走 Harmony）
 - **沦陷链地址**：ApplyFallenMapPoints 0x2649140 / RecomputeTier 0x265BB80 / OnDayChanged 0x26586F0 / OnCasualDayChanged 0x26578C0 / TrySealTradeAccess 0x2665FC0 / IsCampFallen 0x2654390
 - **洞察/刷货链地址**：ExploreDiscoveryTools.GetDiscoveryLv 0x2825E80 / EnsureRegistry 0x2825710 / GetInsightMapForCard 0x2826440；FurnitureLootManager.RefreshForCurrentMap 0x26D2DC0 / AppendDiscoveryWave 0x26D1BB0；GroundLootManager.RollAndSpawn 0x26E9D20 / SpawnForCurrentMap 0x26E9F50 / SpawnOneAnchor 0x26EA440；FurnitureLootTools.FillRandomLoot 0x283D600；DifficultyTools.RollExploreLootCopies 0x31BC080
 - **字段偏移**：GameSaveData.FallenMapPointIds @0xE0（List\<Int32\>，访问器内联属正常）；Config_Furniture：LootRandomGroupId@0x128 / P1-P4 角色变体池 0x12C-0x138 / LootRandomCount@0x13C
@@ -254,6 +305,7 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 - 版本与发版（2026-10-28 起，v2 迁移后）：版本号单源=本仓 csproj <Version>（作者定义）；单 mod 发版=本仓 .\release.ps1；ModShared 改动源=中枢仓 suite\ModShared（push_modshared 推送）。
 - 2026-10-30 功能 5/6（设备经验升级+箭塔）落地（Task 1-8 分八次提交，机制记录见 §2.7/§2.8）：曲线/账本/四锚点/巡检熔断/悬停/四表注入/程序化模型/动画弹道，单测随 Task 1/4/8 逐层入库（DeviceXpMath/DeviceXpStore/ArrowTowerFxMath 三组契约测试）。
 - 2026-10-30 Task 9 cfg 收尾：spec §3.5 全表 13 键接进 `Defense.*`（EndlessGuardPlugin.Load 绑定，DeviceXpRuntime 属性直取 ConfigEntry.Value；步长类经巡检 2 秒重算，`MaxLevel` 夹在 [1,5] 只封顶今后升级）；`Defense.XPEnabled` 门（XpOn()）贯穿四锚点+悬停+巡检，XP 关时塔 FX 喂养照走。DeviceXpMath 成长函数步长/上限参数化（可选参数默认值=spec 定值，老调用零改动）。文档三件（README/DESIGN/CHANGELOG）同步；版本号留作者定号（csproj 不动）。
+- 2026-11-29 功能 7（磁暴线圈联动增伤 + 悬停弹窗扩展）落地（Task 1-4，机制记录见 §2.9）：纯数值内核 `CoilLinkMath`（单测 +40）/ 状态式巡检写配置行 + 官方 `TowerDeviceComponent.OnInit` 重读（`CoilLink`，零组件直写、稳态零写入、收敛熔断）/ 悬停自有节点与两处 postfix（`DeviceHoverContent` + `DeviceHeadBarExt`，取代已退役的"补推 1114"名字通道，§2.7 第 4 点旧表述同步纠正）；新增 cfg `Defense.CoilLinkEnabled`；csproj 补三个 interop 引用（`UnityEngine.UI` / `UnityEngine.UIModule` / `UnityEngine.TextRenderingModule`）。文档三件（README/DESIGN/CHANGELOG）与 moddeps（harmony +2、apis +1）同步。**全部运行时行为（巡检写行、官方重读、悬停节点显示与布局）尚未实机验证**，待作者按 spec §8 九步实机；布局常量（4px 间距/字号/宽 240）等第 1 步取证后微调；版本号留作者定号（版本号不动）。
 
 ## 10. 防盗署名气泡（套件统一）
 
