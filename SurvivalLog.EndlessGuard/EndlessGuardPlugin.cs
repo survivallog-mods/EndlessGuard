@@ -100,7 +100,7 @@ public sealed class EndlessGuardPlugin : BasePlugin
             + "；xp=" + (XPEnabled != null && XPEnabled.Value) + ",tower=" + (ArrowTowerEnabled != null && ArrowTowerEnabled.Value)
             + ",coil=" + (TeslaCoilEnabled != null && TeslaCoilEnabled.Value) + ",link=" + (CoilLinkEnabled != null && CoilLinkEnabled.Value));
         Log.LogInfo("[EndlessGuard] 囤鼠桃园 loaded（拦沦陷/恢复/剥tag/规划扩展）");
-        DeviceHoverContent.Register(CoilLink.HoverLines);
+        DeviceHoverContent.Register(CoilLink.HoverBuffs);
         SurvivalLog.ModShared.WelcomeTip.Install(Log);
     }
 

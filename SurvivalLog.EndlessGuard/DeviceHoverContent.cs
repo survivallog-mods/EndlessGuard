@@ -1,18 +1,35 @@
 using System;
 using System.Collections.Generic;
 using GameCore.HotUpdate.Battle.Logic;    // Furniture（内容来源的输入）
+using UnityEngine;                         // Sprite
 
 namespace SurvivalLog.EndlessGuard;
 
+/// <summary>悬停弹窗里的一个 buff：图标 + 等级。Id 是 buff 的稳定键（同一条目复用节点、内容比对）。</summary>
+internal sealed class HoverBuff
+{
+    internal HoverBuff(string id, Sprite icon, int level)
+    {
+        Id = id;
+        Icon = icon;
+        Level = level;
+    }
+
+    internal readonly string Id;
+    internal readonly Sprite Icon;
+    internal readonly int Level;
+}
+
 /// <summary>悬停弹窗内容来源注册表（spec docs/superpowers/specs/2026-11-29-coil-link-damage-design.md §5.1）：
-/// 往防御设备悬停弹窗里加内容的唯一入口——登记一个「内容来源」（输入家具，输出若干行文本），DeviceHeadBarExt
-/// 按登记顺序取各行、以换行拼成一段写进弹窗里的自有文本节点。本类只拼文本、不碰 UI；谁登记、何时登记由
-/// 各功能自己在 EndlessGuardPlugin.Load 决定（首个来源=CoilLink.HoverLines 联动行）。
-/// 异常不静默吞：单个来源抛异常落 trace（同文只打首条防刷屏）并继续下一个来源，不让一个来源拖垮整段内容。</summary>
+/// 往防御设备悬停弹窗里加 buff 的唯一入口——登记一个「内容来源」（输入家具，输出若干 HoverBuff），DeviceHeadBarExt
+/// 按登记顺序取各条、横向排成一行图标（图标 + Lv.N）写进弹窗里的自有节点。本类只收集条目、不碰 UI；谁登记、何时登记由
+/// 各功能自己在 EndlessGuardPlugin.Load 决定（首个来源=CoilLink.HoverBuffs 联动 buff）。
+/// 图标为 null 的条目跳过（图标没加载出来时不画白块）并落一条 trace。
+/// 异常不静默吞：单个来源抛异常落 trace（同文只打首条防刷屏）并继续下一个来源，不让一个来源拖垮整行。</summary>
 internal static class DeviceHoverContent
 {
-    /// <summary>内容来源：输入家具，输出若干行；null/空串行被忽略，空枚举=无内容。</summary>
-    internal delegate IEnumerable<string> Provider(Furniture f);
+    /// <summary>内容来源：输入家具，输出若干 buff；空枚举=无内容。</summary>
+    internal delegate IEnumerable<HoverBuff> Provider(Furniture f);
 
     private static readonly List<Provider> Providers = new();
 
@@ -26,27 +43,28 @@ internal static class DeviceHoverContent
     internal static bool IsCandidate(Furniture f) =>
         f != null && (DeviceXpMath.IsTrackedDevice(f.AgentConfigId) || ModDevices.IsModDevice(f.AgentConfigId));
 
-    /// <summary>拼装悬停文本：按登记顺序调各来源，收集非空行，以 "\n" 连接；没有任何内容返回空串。
+    /// <summary>收集悬停 buff：按登记顺序调各来源，顺序保留；没有任何内容返回 null。
     /// 单个来源抛异常时落 trace（同文只打首条）并继续下一个来源。</summary>
-    internal static string Build(Furniture f)
+    internal static List<HoverBuff> Build(Furniture f)
     {
-        if (f == null) return "";
-        List<string> lines = null;
+        if (f == null) return null;
+        List<HoverBuff> buffs = null;
         for (int i = 0; i < Providers.Count; i++)
         {
             var p = Providers[i];
             try
             {
-                foreach (var line in p(f))
+                foreach (var buff in p(f))
                 {
-                    if (string.IsNullOrEmpty(line)) continue;
-                    lines ??= new List<string>();
-                    lines.Add(line);
+                    if (buff == null) continue;
+                    if (buff.Icon == null) { WarnOnce("[Hover] buff " + buff.Id + " 图标为空，跳过"); continue; }
+                    buffs ??= new List<HoverBuff>();
+                    buffs.Add(buff);
                 }
             }
             catch (Exception e) { WarnOnce("[Hover] content " + p.Method?.DeclaringType?.Name + "." + p.Method?.Name + ": " + e.Message); }
         }
-        return lines != null ? string.Join("\n", lines) : "";
+        return buffs;
     }
 
     /// <summary>一次性告警（FireDevicePatch.WarnOnce 同款）：同文只打首条防刷屏，换文重发。</summary>

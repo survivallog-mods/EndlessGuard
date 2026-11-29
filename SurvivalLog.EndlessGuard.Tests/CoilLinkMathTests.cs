@@ -4,7 +4,7 @@ namespace SurvivalLog.EndlessGuard.Tests;
 
 /// <summary>
 /// CoilLinkMath 纯数值内核契约测试（Task 1）。
-/// 断言值 = 设计 spec 定稿数值（docs/superpowers/specs/2026-11-29-coil-link-damage-design.md §2.1/§2.2/§2.4/§5.3，task-1-brief Step 1）。
+/// 断言值 = 设计 spec 定稿数值（docs/superpowers/specs/2026-11-29-coil-link-damage-design.md §2.1/§2.2/§2.4，task-1-brief Step 1）。
 /// 测试工程按单文件链接 CoilLinkMath.cs（同程序集 internal 直读），不引用主工程。
 /// </summary>
 public class CoilLinkMathTests
@@ -43,18 +43,6 @@ public class CoilLinkMathTests
     }
 
     [Theory]
-    [InlineData(1, 100)]
-    [InlineData(2, 120)]
-    [InlineData(3, 150)]
-    [InlineData(4, 200)]
-    [InlineData(5, 300)]      // 作者 2026-11-29 定：显示总量，5 台 = 300%
-    [InlineData(12, 300)]
-    public void DamagePercent_IsTotalPercent(int count, int expected)
-    {
-        Assert.Equal(expected, CoilLinkMath.DamagePercent(count));
-    }
-
-    [Theory]
     [InlineData(24, 1, 24)]
     [InlineData(24, 2, 29)]      // 28.8 进位
     [InlineData(24, 3, 36)]
@@ -77,17 +65,5 @@ public class CoilLinkMathTests
     public void TargetTier_DisabledForcesOne(int count, bool enabled, int expected)
     {
         Assert.Equal(expected, CoilLinkMath.TargetTier(count, enabled));
-    }
-
-    [Theory]
-    [InlineData(0, "")]
-    [InlineData(1, "")]
-    [InlineData(2, "联动 2 台 · 伤害 120%")]
-    [InlineData(3, "联动 3 台 · 伤害 150%")]
-    [InlineData(5, "联动 5 台 · 伤害 300%")]
-    [InlineData(7, "联动 5 台 · 伤害 300%")]
-    public void BuffLine_IsSpecText(int count, string expected)
-    {
-        Assert.Equal(expected, CoilLinkMath.BuffLine(count));
     }
 }

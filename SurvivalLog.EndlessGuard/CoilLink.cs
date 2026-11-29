@@ -89,9 +89,9 @@ internal static class CoilLink
             EndlessGuardPlugin.Trace($"[Coil] link fix N={coils.Count} atk {rowOld}→{expected} reinit={reinit}");
     }
 
-    /// <summary>悬停联动行内容来源（Task 3 的 DeviceHoverContent 消费）：只读 AppliedTier，不做任何计算。
-    /// 空家具/已销毁/非线圈/无 buff（档位 ≤1）=不产出；否则一行 CoilLinkMath.BuffLine(AppliedTier)。</summary>
-    internal static IEnumerable<string> HoverLines(Furniture f)
+    /// <summary>悬停联动 buff 内容来源（Task 3 的 DeviceHoverContent 消费）：只读 AppliedTier，不做任何计算。
+    /// 空家具/已销毁/非线圈/无 buff（档位 ≤1）=不产出；否则一条联动 buff（图标=内嵌闪电徽记，等级=AppliedTier，弹窗显示 Lv.N）。</summary>
+    internal static IEnumerable<HoverBuff> HoverBuffs(Furniture f)
     {
         try
         {
@@ -99,8 +99,8 @@ internal static class CoilLink
             if (DeviceXpMath.BaseCfgOf(f.AgentConfigId) != TeslaCoil.Id) yield break;
             if (AppliedTier <= 1) yield break;
         }
-        catch (Exception e) { WarnOnce("[Coil] hoverLines: " + e.Message); yield break; }
-        yield return CoilLinkMath.BuffLine(AppliedTier);
+        catch (Exception e) { WarnOnce("[Coil] hoverBuffs: " + e.Message); yield break; }
+        yield return new HoverBuff("coil_link", HoverIcons.CoilLink, AppliedTier);
     }
 
     // ===== 以下四个助手照抄 DeviceXpRuntime 的 private 成员（该文件不改，private 不能跨类用；副本的 catch 落 trace）=====

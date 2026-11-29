@@ -1,25 +1,25 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Text;
 using HarmonyLib;
 using GameCore.HotUpdate.Battle.Logic;    // Furniture / BattleLogicWorld
 using GameCore.HotUpdate.Battle.Show;     // FurnitureHeadBar / BattleShowWorld
 using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace SurvivalLog.EndlessGuard;
 
 /// <summary>
 /// 悬停弹窗扩展（spec docs/superpowers/specs/2026-11-29-coil-link-damage-design.md §5）：在官方 uGUI 头条
-/// FurnitureHeadBar 的名字块 Obj_Name 下挂一个**自有文本节点**（名 EG_HoverExt），内容取自 DeviceHoverContent——
-/// 联动 buff 行等扩展文本由此进弹窗。
+/// FurnitureHeadBar 的名字块 Obj_Name 下挂一个**自有 buff 图标行**（名 EG_HoverBuff，节点构建与排布见 DeviceHoverRow），
+/// 内容取自 DeviceHoverContent——每个 buff 一格「图标 + Lv.N」，横向居中排在名字与耐久条之间。
 /// 机制：节点是 Obj_Name 的子节点，官方代码不认识它、从不改写；官方显示名字它就在、隐藏名字它就没——显隐自动
 /// 同步，不存在「官方推完再补推」的事件顺序问题（旧方案闪烁的根因）。
 /// 实证（实机 11-26 反汇编，spec §3.3）：悬停 = Furniture.OnShowName 0x3153BC0 → 通知 1019 →
 /// FurnitureHeadBar.ShowHp(hp, max, showName: true) 0x3040070 → Obj_Name 激活；离开悬停 = 通知 1013 →
 /// Furniture_HideHeadBar 0x2FBC140 → HideHp → Obj_Name 失活并按配置行重置名字。官方自己也在 Obj_Name 下动态建
-/// 节点：EnsureTagRow 0x3038F40；NewTagRowText 0x303B450 用 Instantiate(Text_Name.gameObject) 克隆名字文本后
-/// 改属性（关 BestFit、溢出 Overflow、居中、改色）——CreateNode 照此做法。
+/// 节点：EnsureTagRow 0x3038F40；NewTagRowText 0x303B450 用 Instantiate(Text_Name.gameObject) 克隆名字文本后改属性
+/// （关 BestFit、溢出 Overflow、居中、改色）——等级文本照此做法。
 /// 两处 Harmony 后缀（逐类自动装配；各自 try/catch 落 trace，同文只打首条）：
 /// - ShowHp 后缀（第三参 showName 为真）：当帧反查家具 → 受理设备才登记 → 立即 Push，首帧即正确；
 /// - OnLogicUpdate 后缀 0x303BD10：只处理登记表里的头条（未登记=一次字典查询即出），名字块可见期间每 0.2 秒
@@ -32,27 +32,23 @@ namespace SurvivalLog.EndlessGuard;
 /// 能识别已销毁对象；非 Unity 对象代理（FurnitureHeadBar）的 == null 只比托管包装。「头条已销毁」判定取双保险：
 /// Obj_Name == null，外加读一次 activeInHierarchy 触原生（ArrowTower.ObjAlive 同款——已毁对象读属性抛
 /// MissingReferenceException），抛出按已销毁处理并留痕，登记项随即移除不会逐帧重复。
-/// 只写自有节点：Text_Name 与官方节点只读（克隆体继承其字体/材质/层），零官方属性改写。
+/// 只写自有节点：Text_Name 与官方节点只读。
 /// </summary>
 internal static class DeviceHeadBarExt
 {
-    private const string NodeName = "EG_HoverExt";   // 独立前缀：官方按名搜 Obj_Name 子节点的逻辑不会误中
     private const float RefreshSeconds = 0.2f;       // 名字块可见期间重取内容的最小间隔
-    private const float NodeWidth = 240f;            // 节点宽（单行居中）
-    private const float GapAboveName = 4f;           // 节点底边高出 Obj_Name 顶边的距离（实机布局取证后可调）
-    private static readonly Color Gold = new Color(1f, 201f / 255f, 77f / 255f, 1f);   // #FFC94D
     private const float SweepSeconds = 2f;           // 登记表清扫的最小间隔（每个头条每帧都调 OnLogicUpdate，按时间节流）
 
-    /// <summary>登记项（一个头条一条）：Rt/Go/Text 在该头条首次算出非空内容时由 CreateNode 建出，此前为空；
-    /// 节点被外部销毁后 Go 判空，下次写入非空内容时重建。</summary>
-    private sealed class Entry
+    /// <summary>登记项（一个头条一条）：Row/Cells 在该头条首次算出非空内容时建出，此前为空；
+    /// 节点被外部销毁后 Row 判空，下次写入非空内容时重建。</summary>
+    internal sealed class Entry
     {
         public FurnitureHeadBar Bar;
-        public RectTransform Rt;
-        public GameObject Go;
-        public UnityEngine.UI.Text Text;
-        public string Last;          // 上次写成功的文本（空串=无内容，节点隐藏）；与当前文本相同且节点仍在=不写
-        public string LastFailed;    // 上次写入失败的文本：同一文本在变化前不再重试（否则每 0.2 秒重抛一次）；写成功或内容转空时清空
+        public GameObject Row;
+        public RectTransform RowRt;
+        public readonly List<DeviceHoverRow.Cell> Cells = new();
+        public string Last;          // 上次写成功的内容签名（buff id:等级 以 | 相连；空串=无内容，行隐藏）；与当前相同且行仍在=不写
+        public string LastFailed;    // 上次写入失败的签名：同一内容在变化前不再重试（否则每 0.2 秒重抛一次）；写成功或内容转空时清空
         public float NextRefresh;    // 下次重取内容的时刻（Time.unscaledTime）
     }
 
@@ -63,17 +59,18 @@ internal static class DeviceHeadBarExt
     private static int _calls;         // OnLogicUpdate 调用计数：每满 64 次才读一次时间
     private static float _nextSweep;   // 下次允许清扫登记表的时刻（Time.unscaledTime）
     private static bool _driftTraced;  // prefab 漂移提示只打一次
-    private static bool _layoutTraced; // 布局取证只打一次（本会话首次悬停到受理设备时，不依赖节点是否已建）
+    private static bool _layoutTraced; // 布局取证（当帧）只打一次（本会话首次悬停到受理设备时，不依赖节点是否已建）
+    private static bool _settledTraced;// 布局取证（布局稳定后）只打一次（本会话首次定时刷新时）
 
     /// <summary>悬停显示名字时登记并立即写入（ShowHpPatch 在 showName 为真时调）；普通家具不登记。
-    /// 不判总开关（裁定）：联动行只读 CoilLink.AppliedTier——总开关运行中关掉后 buff 本局仍在，行必须照实显示；
-    /// 开局即关则档位恒 1、无行可显。
+    /// 不判总开关（裁定）：buff 行只读已生效档位——总开关运行中关掉后 buff 本局仍在，必须照实显示；
+    /// 开局即关则档位恒 1、无 buff 可显。
     /// ① bar 空 / Obj_Name 或 Text_Name 空：返回（后者=prefab 漂移，打一次 trace）
     /// ② 反查家具：拿不到（打一条去重的 `[Hover] resolve fail showId=…`——补丁没挂上时不会有任何 `[Hover]` 行，
     ///    两者由此区分）或不是受理设备（不打），返回；该头条若带着旧登记（官方把同一头条对象转给了别的目标），先把
     ///    旧行当场隐藏并把 Last / LastFailed 清空（下次有内容才重写），免得旧行在新目标名下闪现
-    /// ③ 布局取证：本会话首次走到这里（=首次悬停到反查成功的受理设备）打一条 `[Hover] node layout`，不依赖联动行、
-    ///    也不依赖节点已建（单台线圈无行、无节点照样取证），且先于 Push——建节点若抛出，取证早已落盘
+    /// ③ 布局取证：本会话首次走到这里（=首次悬停到反查成功的受理设备）打一条 `[Hover] node layout`，不依赖 buff 行、
+    ///    也不依赖节点已建（单台线圈无 buff、无节点照样取证），且先于 Push——建节点若抛出，取证早已落盘
     /// ④ 取得或新建登记项——已有同键项但头条已销毁的先移除再新建——然后 Push，并把下次重取推后 RefreshSeconds。</summary>
     internal static void OnShowName(FurnitureHeadBar bar)
     {
@@ -91,16 +88,11 @@ internal static class DeviceHeadBarExt
         if (f == null) WarnOnce("[Hover] resolve fail showId=" + bar.showInstanceId);   // 反查得空：留痕（同文只打首条）
         if (f == null || !DeviceHoverContent.IsCandidate(f))
         {
-            if (_entries.TryGetValue(key, out var stale))
-            {
-                if (stale.Go != null) stale.Go.SetActive(false);   // 旧行当场隐藏
-                stale.Last = null;                                 // 清掉缓存：下次有内容必须重写
-                stale.LastFailed = null;
-            }
+            if (_entries.TryGetValue(key, out var stale)) Hide(stale);
             return;
         }
 
-        if (!_layoutTraced) { _layoutTraced = true; TraceLayout(bar, f); }   // 布局取证：本会话一条，先于 Push
+        if (!_layoutTraced) { _layoutTraced = true; TraceLayout(bar, f, "show"); }   // 布局取证（当帧）：本会话一条，先于 Push
 
         if (_entries.TryGetValue(key, out var e) && !Alive(e, out _)) { _entries.Remove(key); e = null; }
         if (e == null)
@@ -142,6 +134,12 @@ internal static class DeviceHeadBarExt
         var cur = UnityEngine.Time.unscaledTime;
         if (cur < e.NextRefresh) return;
         e.NextRefresh = cur + RefreshSeconds;
+        if (!_settledTraced)
+        {
+            _settledTraced = true;
+            var sf = ResolveFurniture(bar);
+            if (sf != null) TraceLayout(bar, sf, "settled");   // 布局取证（布局稳定后）：本会话一条
+        }
         Push(e);
     }
 
@@ -175,99 +173,89 @@ internal static class DeviceHeadBarExt
         catch (Exception ex) { WarnOnce("[Hover] headbar probe: " + ex.Message); return false; }
     }
 
-    /// <summary>把当前内容写进登记项的节点：反查家具并 Build，反查失败取空串。
-    /// 空文本：节点已建则设为不可见（尚未创建则什么都不做），Last 记空串、清 LastFailed。
-    /// 非空文本：与 Last 相同**且节点仍在**才不写（稳态零写入）；节点不在（从未建成 / 被外部销毁）就重建重写——
-    /// Last 只在写成功之后才记，不会出现"记了却没显示"；与 LastFailed 相同也不写（上次写入抛出的文本，文本变化前
-    /// 不重试，免得每 0.2 秒重抛一次）。要写时：节点尚未创建先 CreateNode，**先激活节点**，再写 Text.text、
-    /// Rt.sizeDelta=(NodeWidth, Text.preferredHeight)——克隆体若带着 OnEnable 回写文本的组件，我方的写入必须排在激活
-    /// 之后。写入段抛出：记 LastFailed 后原样上抛，由两处补丁的 catch 落 trace。</summary>
+    /// <summary>把当前内容写进登记项的行：反查家具并 Build，反查失败或无内容=隐藏行。
+    /// 签名（buff id:等级 以 | 相连）与 Last 相同**且行仍在**才不写（稳态零写入）；行不在（从未建成 / 被外部销毁）就重建
+    /// 重写——Last 只在写成功之后才记，不会出现"记了却没显示"；与 LastFailed 相同也不写（上次写入抛出的内容，内容变化前
+    /// 不重试，免得每 0.2 秒重抛一次）。要写时：行尚未创建先 CreateRow，**先激活行**，再按 buff 数增减格子（多出的格子
+    /// 隐藏不销毁）、写图标与等级文本、排布——克隆体若带着 OnEnable 回写文本的组件，我方的写入必须排在激活之后。
+    /// 写入段抛出：记 LastFailed 后原样上抛，由两处补丁的 catch 落 trace。</summary>
     private static void Push(Entry e)
     {
         var f = ResolveFurniture(e.Bar);
-        var text = f != null ? DeviceHoverContent.Build(f) : "";
-        if (text.Length == 0)
+        var buffs = f != null ? DeviceHoverContent.Build(f) : null;
+        if (buffs == null)
         {
-            if (e.Go != null) e.Go.SetActive(false);
-            e.Last = "";
-            e.LastFailed = null;
+            Hide(e);
             return;
         }
-        if (text == e.Last && e.Go != null) return;   // 已显示同一文本且节点仍在：不写
-        if (text == e.LastFailed) return;             // 该文本上次写入失败：文本变化前不再重试
+        var sig = Signature(buffs);
+        if (sig == e.Last && e.Row != null) return;   // 已显示同一内容且行仍在：不写
+        if (sig == e.LastFailed) return;              // 该内容上次写入失败：内容变化前不再重试
         try
         {
-            if (e.Go == null) CreateNode(e);
-            e.Go.SetActive(true);
-            e.Text.text = text;
-            e.Rt.sizeDelta = new Vector2(NodeWidth, e.Text.preferredHeight);
-            e.Last = text;                            // 写成功才记
+            if (e.Row == null) DeviceHoverRow.CreateRow(e);
+            e.Row.SetActive(true);
+            SyncCells(e, buffs.Count);
+            for (var i = 0; i < buffs.Count; i++)
+            {
+                var c = e.Cells[i];
+                c.Img.sprite = buffs[i].Icon;
+                c.Img.enabled = true;
+                c.Lv.text = "Lv." + buffs[i].Level;
+            }
+            DeviceHoverRow.LayoutRow(e, buffs.Count);
+            e.Last = sig;                            // 写成功才记
             e.LastFailed = null;
         }
-        catch (Exception) { e.LastFailed = text; throw; }   // 上抛由 ShowHpPatch / LogicUpdatePatch 的 catch 落 trace
+        catch (Exception) { e.LastFailed = sig; throw; }   // 上抛由 ShowHpPatch / LogicUpdatePatch 的 catch 落 trace
     }
 
-    /// <summary>建自有文本节点（照官方 NewTagRowText 0x303B450 的做法）：把官方名字文本的 GameObject 克隆到
-    /// Obj_Name 下（继承字体/材质/描边或阴影/层），只改克隆体，原 Text_Name 一字不动。克隆落地之后（取组件、改属性）
-    /// 到登记进 Entry 之前任一步抛出：先销毁克隆体再原样上抛——不留一个显示着设备名的半成品克隆叠在官方名字上；
-    /// 由补丁的 catch 落 trace（此时登记项的 Go 仍为空，Push 已把该文本记入 LastFailed，文本变化时再试建）。</summary>
-    private static void CreateNode(Entry e)
+    /// <summary>隐藏行并清掉缓存：下次有内容必须重写。</summary>
+    private static void Hide(Entry e)
     {
-        var bar = e.Bar;
-        var src = bar.Text_Name;
-        var raw = Object.Instantiate(src.gameObject, bar.Obj_Name.transform, false);
-        var go = raw == null ? null : raw.TryCast<GameObject>();
-        try
-        {
-            var rt = go != null ? go.GetComponent<RectTransform>() : null;
-            var text = go != null ? go.GetComponent<UnityEngine.UI.Text>() : null;
-            if (go == null || rt == null || text == null)
-                throw new InvalidOperationException("克隆 Text_Name 失败：Instantiate/RectTransform/Text 不可得");
-
-            go.name = NodeName;
-            text.resizeTextForBestFit = false;                    // 不自动缩放字号（同官方先例）
-            text.fontSize = src.fontSize;                         // 字号不比名字小
-            text.horizontalOverflow = HorizontalWrapMode.Overflow; // 永不折行
-            text.verticalOverflow = VerticalWrapMode.Overflow;     // 不截断
-            text.alignment = TextAnchor.MiddleCenter;
-            text.supportRichText = true;
-            text.color = Gold;
-            text.raycastTarget = false;                           // 不干扰点击与悬停判定
-
-            rt.anchorMax = new Vector2(0.5f, 1f);                 // 锚点=Obj_Name 上边中点
-            rt.anchorMin = new Vector2(0.5f, 1f);
-            rt.pivot = new Vector2(0.5f, 0f);                     // 枢轴=下边中点 → 节点叠在名字上方
-            rt.anchoredPosition = new Vector2(0f, GapAboveName);
-            rt.localScale = src.rectTransform.localScale;
-
-            e.Go = go;
-            e.Rt = rt;
-            e.Text = text;
-        }
-        catch
-        {
-            if (go != null) Object.Destroy(go);   // 不留显示着设备名的半成品克隆
-            throw;
-        }
+        if (e.Row != null) e.Row.SetActive(false);
+        e.Last = "";
+        e.LastFailed = null;
     }
 
-    /// <summary>布局取证（供实机校准位置/字号；本会话一条，由 OnShowName 在首次悬停到受理设备时打，不依赖节点是否
-    /// 已建）：先标明是哪条头条的哪件家具（showId / logicId / cfg），再是 Obj_Name 与名字文本的 rect 宽高、锚点、
-    /// 枢轴、本地缩放，名字的字号、BestFit 开关与上下限、对齐、两个溢出模式、颜色；末尾附 Obj_Name 与名字文本各自的
-    /// 组件类型名清单（看 Obj_Name 是否带 LayoutGroup、名字文本是否带额外组件）。整体读不出落一次 trace，不上抛。</summary>
-    private static void TraceLayout(FurnitureHeadBar bar, Furniture f)
+    /// <summary>内容签名：各 buff 的 id:等级 以 | 相连（图标随 id 固定，不进签名）。</summary>
+    private static string Signature(List<HoverBuff> buffs)
+    {
+        var sb = new StringBuilder();
+        for (var i = 0; i < buffs.Count; i++)
+        {
+            if (i > 0) sb.Append('|');
+            sb.Append(buffs[i].Id).Append(':').Append(buffs[i].Level);
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>按需增减格子：不足则按序新建（新建失败的那格自行销毁、不入表）；多出的格子隐藏不销毁，备下次复用。</summary>
+    private static void SyncCells(Entry e, int count)
+    {
+        while (e.Cells.Count < count) e.Cells.Add(DeviceHoverRow.CreateCell(e, e.Cells.Count));
+        for (var i = 0; i < e.Cells.Count; i++) e.Cells[i].Go.SetActive(i < count);
+    }
+
+    /// <summary>布局取证（供实机校准位置/字号；本会话各一条）：show=OnShowName 在首次悬停到受理设备时打（不依赖节点是否已建），
+    /// settled=首次定时刷新时打（布局稳定后的矩形）。先标明是哪条头条的哪件家具（showId / logicId / cfg），再是 Obj_Name 与名字
+    /// 文本的 rect 宽高、锚点、枢轴、本地缩放，名字的字号、BestFit 开关与上下限、对齐、两个溢出模式、颜色，行位置与图标常量，
+    /// 耐久条相关节点的实际矩形（DeviceHoverRow.HpGeometry），末尾附 Obj_Name 与名字文本各自的组件类型名清单。整体读不出落一次
+    /// trace，不上抛。</summary>
+    private static void TraceLayout(FurnitureHeadBar bar, Furniture f, string stage)
     {
         try
         {
             var src = bar.Text_Name;
-            EndlessGuardPlugin.Trace("[Hover] node layout: showId=" + bar.showInstanceId + " logicId=" + f.InstanceId + " cfg=" + f.AgentConfigId
+            EndlessGuardPlugin.Trace("[Hover] node layout(" + stage + "): showId=" + bar.showInstanceId + " logicId=" + f.InstanceId + " cfg=" + f.AgentConfigId
                 + " | Obj_Name " + RectOf(bar.Obj_Name.GetComponent<RectTransform>())
                 + " | Text_Name " + RectOf(src.rectTransform)
                 + " | name fontSize=" + src.fontSize + " bestFit=" + src.resizeTextForBestFit
                 + " min=" + src.resizeTextMinSize + " max=" + src.resizeTextMaxSize
                 + " align=" + src.alignment + " hOverflow=" + src.horizontalOverflow + " vOverflow=" + src.verticalOverflow
                 + " color=" + src.color
-                + " | node width=" + NodeWidth + " gap=" + GapAboveName + " color=" + Gold
+                + " | row y=" + DeviceHoverRow.RowCenterY + " icon=" + DeviceHoverRow.IconSize + " lvFont=" + DeviceHoverRow.LvFontSize + " color=" + DeviceHoverRow.Gold
+                + DeviceHoverRow.HpGeometry(bar)
                 + " | comps Obj_Name=[" + CompsOf(bar.Obj_Name) + "] Text_Name=[" + CompsOf(src.gameObject) + "]");
         }
         catch (Exception ex) { WarnOnce("[Hover] layout trace: " + ex.Message); }
@@ -284,7 +272,7 @@ internal static class DeviceHeadBarExt
         try
         {
             var comps = go.GetComponents<Component>();
-            var sb = new System.Text.StringBuilder();
+            var sb = new StringBuilder();
             for (int i = 0; i < comps.Length; i++)
             {
                 if (i > 0) sb.Append(',');
@@ -320,7 +308,7 @@ internal static class DeviceHeadBarExt
 
     /// <summary>一次性告警（FireDevicePatch.WarnOnce 同款）：同文只打首条防刷屏，换文重发。</summary>
     private static string _lastErr;
-    private static void WarnOnce(string line)
+    internal static void WarnOnce(string line)
     {
         if (line == _lastErr) return;
         _lastErr = line;

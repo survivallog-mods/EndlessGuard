@@ -96,7 +96,7 @@ internal static class ModDevices
         return ok ? d.IconWeb : null;
     }
 
-    private static byte[] ReadEmbeddedIcon(string resourceName)
+    internal static byte[] ReadEmbeddedIcon(string resourceName)
     {
         try
         {

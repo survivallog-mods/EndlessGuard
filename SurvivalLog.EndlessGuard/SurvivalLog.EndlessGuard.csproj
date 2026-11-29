@@ -25,6 +25,7 @@
     <EmbeddedResource Include="scavenge_plans.json" />
     <EmbeddedResource Include="Resources\eg_arrow_tower.png" />
     <EmbeddedResource Include="Resources\eg_tesla_coil.png" />
+    <EmbeddedResource Include="Resources\eg_buff_coil_link.png" />
   </ItemGroup>
 
   <!-- 单测工程（Task 1 device-xp）：链接 DeviceXpMath.cs 源文件编译，internal 经此可见 -->
@@ -84,6 +85,11 @@
     </Reference>
     <Reference Include="UnityEngine.TextRenderingModule">
       <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- 悬停 buff 图标（DeviceHeadBarExt）：内嵌 PNG 解码 Texture2D.LoadImage 所需 -->
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- fixwave6：官方模型根契约类型（ShowState/ModelAnimator/StateChild/SpecChild，GameCore.Scripts）在 AOT 互操作集 -->
