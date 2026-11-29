@@ -90,7 +90,7 @@ internal static class TeslaCoil
         catch (Exception e) { EndlessGuardPlugin.Trace("[Coil] Inject: " + e.Message); }
     }
 
-    /// <summary>塔数值：高压放电定位——远射程、高单发、慢间隔、可同时打 2 个目标。</summary>
+    /// <summary>塔数值：高压放电定位——高耗电、高攻击、多体远程（射程 6 格、单次最多 5 目标）、慢间隔。</summary>
     private static void InjectTower(Il2CppSystem.Collections.Generic.Dictionary<int, GameCore.HotUpdate.Config_TowerDevice> td)
     {
         if (!td.TryGetValue(Id, out var t) || t == null)
@@ -103,15 +103,15 @@ internal static class TeslaCoil
         t.MaxAttackers = 2;
         t.IsWalkThrough = true;
         t.ExclusiveCharacter = 0;
-        t.Attack = 26;
+        t.Attack = 24;
         t.AttackInterval = 2.2f;
-        t.AttackRange = 4.5f;
+        t.AttackRange = 6f;
         t.BurstCount = 1;
         t.HitSlowRatio = 0f;
         t.HitSlowSeconds = 0f;
         t.CounterDamage = 0;
         t.SelfDamagePerBite = 0;
-        t.PowerCostPerHit = 5f;
+        t.PowerCostPerHit = 20f;                      // 官方口径=每个命中目标各扣一次；线圈由 ConsumeStoredPowerPatch 改为每次开火一笔
         t.MaxHitTargets = 5;
     }
 
@@ -160,7 +160,7 @@ internal static class TeslaCoil
         f.IsElectrical = true;
         f.ElectricalType = 1;
         f.ColdRate = 0f;
-        f.PowerCost = 12;
+        f.PowerCost = 5;
         f.PowerMode = 0;
         f.HeatOutput = 0;
         f.ElectricalFurnitureID = 0;

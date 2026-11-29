@@ -15,16 +15,19 @@ internal static class ModDevices
     {
         /// <param name="id">设备配置 ID（四表统一）</param>
         /// <param name="iconFile">内嵌图标文件名（Resources\ 下），落盘到 WebUI\Res\Icon\ 同名</param>
-        internal Def(int id, string iconFile)
+        /// <param name="biteByAll">被全部僵尸啃咬（每口伤害=该僵尸攻击力，同官方阻挡型设备）；false=仅官方规则表点名的僵尸可咬</param>
+        internal Def(int id, string iconFile, bool biteByAll = false)
         {
             Id = id;
             IconFile = iconFile;
             IconResource = "SurvivalLog.EndlessGuard.Resources." + iconFile;
+            BiteByAll = biteByAll;
         }
 
         internal readonly int Id;
         internal readonly string IconFile;
         internal readonly string IconResource;
+        internal readonly bool BiteByAll;
 
         /// <summary>图标在 WebUI 里的相对路径：制作等界面把 &lt;img src=product.icon&gt; 直绑相对路径，
         /// 按 &lt;游戏根&gt;/SurvivalLog_Data/StreamingAssets/WebUI/ 下的普通文件解析。</summary>
@@ -32,7 +35,7 @@ internal static class ModDevices
     }
 
     internal static readonly Def Arrow = new Def(ArrowTower.Id, "eg_arrow_tower.png");
-    internal static readonly Def Coil = new Def(TeslaCoil.Id, "eg_tesla_coil.png");
+    internal static readonly Def Coil = new Def(TeslaCoil.Id, "eg_tesla_coil.png", biteByAll: true);
     internal static readonly Def[] All = { Arrow, Coil };
 
     private static readonly Dictionary<int, bool> IconReady = new();
@@ -43,6 +46,15 @@ internal static class ModDevices
         var baseCfg = DeviceXpMath.BaseCfgOf(cfgId);
         foreach (var d in All)
             if (d.Id == baseCfg) return true;
+        return false;
+    }
+
+    /// <summary>配置 ID（含派生等级行）的设备是否被全部僵尸啃咬。</summary>
+    internal static bool BiteByAll(int cfgId)
+    {
+        var baseCfg = DeviceXpMath.BaseCfgOf(cfgId);
+        foreach (var d in All)
+            if (d.Id == baseCfg) return d.BiteByAll;
         return false;
     }
 
