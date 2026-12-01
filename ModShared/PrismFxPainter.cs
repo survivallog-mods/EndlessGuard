@@ -45,10 +45,10 @@ namespace SurvivalLog.ModShared
                 _support[i] = r.NewRibbon("Support" + i, SupportColor);
             }
             var disc = TeslaFxMeshes.Disc(6, 32);
-            _topFlash = r.NewDisc("TopFlash", disc, Color.white);
-            _hitFlash = r.NewDisc("HitFlash", disc, Color.white);
-            for (var i = 0; i < _scatterFlash.Length; i++) _scatterFlash[i] = r.NewDisc("ScatterFlash" + i, disc, Color.white);
-            _wave = r.NewDisc("Wave", PrismFxGeo.Ring(4, 40, 0.72f), WaveColor);
+            _topFlash = r.NewDisc("TopFlash", disc, Color.white, true);
+            _hitFlash = r.NewDisc("HitFlash", disc, Color.white, true);
+            for (var i = 0; i < _scatterFlash.Length; i++) _scatterFlash[i] = r.NewDisc("ScatterFlash" + i, disc, Color.white, true);
+            _wave = r.NewDisc("Wave", PrismFxGeo.Ring(16, 40, 0.72f), WaveColor);
             Hide();
         }
 

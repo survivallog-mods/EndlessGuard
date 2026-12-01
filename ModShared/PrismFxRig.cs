@@ -71,14 +71,17 @@ namespace SurvivalLog.ModShared
             return Ribbon(name, new Mesh { name = name }, mat);
         }
 
-        /// <summary>挂在场景根下的面片（闪白）或圆环（冲击光波），默认隐藏，位置朝向由绘制器每帧设。</summary>
-        public MeshRenderer NewDisc(string name, Mesh mesh, Color color)
+        /// <summary>挂在场景根下的面片（闪白）或圆环（冲击光波），默认隐藏，位置朝向由绘制器每帧设。
+        /// overlay=true（命中闪光）：ZTest Always，盖在躯干上——闪光落在躯干中心，默认深度测试会被身体挡住。</summary>
+        public MeshRenderer NewDisc(string name, Mesh mesh, Color color, bool overlay = false)
         {
             var go = new GameObject(name);
             go.transform.SetParent(_root.transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = Own(_ringSrc, 3001, color);
+            var mat = Own(_ringSrc, overlay ? 3002 : 3001, color);
+            if (overlay) mat.SetInt("_ZTest", 8);
+            mr.sharedMaterial = mat;
             NoShadow(mr);
             go.SetActive(false);
             return mr;

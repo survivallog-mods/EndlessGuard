@@ -71,8 +71,11 @@ namespace SurvivalLog.ModShared
             return o;
         }
 
-        /// <summary>冲击光波：直径 1 的圆盘网格，顶点色 alpha 中心 0 → 内圈（innerRatio）1 → 外圈 0。
-        /// 结构同 TeslaFxMeshes.Disc（中心扇 + rings−1 层四边条）：顶点 1 + rings×seg，三角形 seg + (rings−1)×seg×2。</summary>
+        /// <summary>光波环的半宽（直径单位）：alpha 在 innerRatio±RingHalfWidth 之外为 0。</summary>
+        public const float RingHalfWidth = 0.14f;
+
+        /// <summary>冲击光波：直径 1 的环，顶点色 alpha 以 innerRatio 为峰、向内外各 RingHalfWidth 线性衰减到 0（中心与外缘全透明）。
+        /// 结构同 TeslaFxMeshes.Disc（中心扇 + rings−1 层四边条，半径均匀）：顶点 1 + rings×seg，三角形索引 (seg + (rings−1)×seg×2)×3。</summary>
         public static Mesh Ring(int rings, int seg, float innerRatio)
         {
             var verts = new List<Vector3>();
@@ -84,9 +87,9 @@ namespace SurvivalLog.ModShared
             uvs.Add(new Vector2(0.5f, 0.5f));
             for (var r = 1; r <= rings; r++)
             {
-                var k = rings > 1 ? (float)(r - 1) / (rings - 1) : 1f;
-                var rad = (innerRatio + (1f - innerRatio) * k) * 0.5f;
-                var a = 1f - k;
+                var t = (float)r / rings;
+                var rad = t * 0.5f;
+                var a = Mathf.Clamp01(1f - Mathf.Abs(t - innerRatio) / RingHalfWidth);
                 for (var i = 0; i < seg; i++)
                 {
                     var ang = Mathf.PI * 2f * i / seg;
