@@ -12,7 +12,7 @@ namespace SurvivalLog.EndlessGuard;
 /// <summary>
 /// 悬停弹窗扩展（spec docs/superpowers/specs/2026-11-29-coil-link-damage-design.md §5）：在官方 uGUI 头条
 /// FurnitureHeadBar 的名字块 Obj_Name 下挂一个**自有 buff 图标行**（名 EG_HoverBuff，节点构建与排布见 DeviceHoverRow），
-/// 内容取自 DeviceHoverContent——每个 buff 一格「图标 + Lv.N」，横向居中排在名字与耐久条之间。
+/// 内容取自 DeviceHoverContent——每个 buff 一格图标，等级「Lv.N」标在图标底部的暗带里，横向居中排在名字与耐久条之间。
 /// 机制：节点是 Obj_Name 的子节点，官方代码不认识它、从不改写；官方显示名字它就在、隐藏名字它就没——显隐自动
 /// 同步，不存在「官方推完再补推」的事件顺序问题（旧方案闪烁的根因）。
 /// 实证（实机 11-26 反汇编，spec §3.3）：悬停 = Furniture.OnShowName 0x3153BC0 → 通知 1019 →

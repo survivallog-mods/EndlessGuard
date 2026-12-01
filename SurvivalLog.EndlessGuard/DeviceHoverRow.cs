@@ -9,7 +9,8 @@ namespace SurvivalLog.EndlessGuard;
 
 /// <summary>
 /// 悬停弹窗自有 buff 图标行的**节点构建与排布**（DeviceHeadBarExt 负责登记、刷新与 Harmony 挂点，不在此）：
-/// 行（名 EG_HoverBuff）是名字块 Obj_Name 的直接子节点，行下每个 buff 一格「图标 + Lv.N」。
+/// 行（名 EG_HoverBuff）是名字块 Obj_Name 的直接子节点，行下每个 buff 一格：一个图标，底部内侧一条半透明黑带承载等级「Lv.N」
+///（右对齐金字；格宽=图标宽，等级不占横向空间，后续加 buff 只需横排更多格）。
 /// 布局：行水平居中于名字块，垂直位置取常量 RowCenterY=名字文字底与耐久条顶之间的中点（即名字与耐久条之间，间距按实机截图
 /// 估、待微调）；格子从左到右按登记顺序排。**不做运行时实测定位**：2026-11-29 实机两次 trace 量 Obj_Hp 与 Img_HpValue 的矩形
 /// 顶边都在名字上方（+14.56），这两个矩形不等于可见绿条的范围，量出的值不可用；各节点实际矩形由 HpGeometry 打进取证 trace。
@@ -23,10 +24,14 @@ internal static class DeviceHoverRow
 {
     internal const string RowName = "EG_HoverBuff";       // 独立前缀：官方按名搜 Obj_Name 子节点的逻辑不会误中
     internal const float IconSize = 28f;                  // 图标边长（Obj_Name 本地单位；名字块缩放 0.7 后约 20px）
-    internal const float IconTextGap = 4f;                // 图标与等级文本的间距
-    internal const float LvTextWidth = 40f;               // 等级文本宽度（放得下 "Lv.5"）
+    internal const float CellWidth = IconSize;            // 一格宽=图标边长（等级是角标，不占横向空间）
+    internal const float LvBandInset = 3f;                // 等级暗带距图标左边/右边/下边的内缩（落在金色边框内侧）
+    internal const float LvBandHeight = 9.5f;             // 等级暗带高度
+    internal const float LvBandAlpha = 0.65f;             // 等级暗带不透明度（压住闪电下段与边框，给金字留暗底）
+    internal const float LvPadX = 1.5f;                   // 等级文本距暗带右边的内缩
     internal const float CellGap = 14f;                   // buff 之间的间距
-    internal const int LvFontSize = 20;                   // 等级文本字号（=名字字号）
+    internal const int LvFontSize = 10;                   // 等级文本字号
+    internal const int LvFontMinSize = 7;                 // 等级文本放不下时自动缩到的最小字号（两位数等级）
     internal const float NameHalfHeight = 10f;            // 名字文字半高（字号 20；实机截图量得约 10.2）
     internal const float HpGap = 55f;                     // 名字文字底到耐久条顶的间距（Obj_Name 本地单位；实机截图估，待微调）
     internal const float RowCenterY = -(NameHalfHeight + HpGap / 2f);   // 行的垂直中心：名字与耐久条之间的中点
@@ -67,10 +72,11 @@ internal static class DeviceHoverRow
         }
     }
 
-    /// <summary>建一格 buff（行的子节点，锚点=行左边中点）：容器下挂图标（新建 Image，先不启用，写入图标后再启用，
-    /// 免得白块闪现）与等级文本（克隆 Text_Name.gameObject；关 BestFit、字号 LvFontSize、横纵溢出均 Overflow、
-    /// 左中对齐、金色、不拦射线）。克隆落地之后到返回之前任一步抛出：先销毁克隆体与容器再原样上抛——不留显示着
-    /// 设备名的半成品克隆。</summary>
+    /// <summary>建一格 buff（行的子节点，锚点=行左边中点，大小=图标）：容器下依次挂图标（新建 Image，先不启用，写入图标后再启用，
+    /// 免得白块闪现）与等级暗带（半透明黑矩形，贴图标底边内侧），等级文本挂在暗带下（克隆 Text_Name.gameObject；
+    /// 字号 LvFontSize、放不下自动缩到 LvFontMinSize、水平 Wrap、垂直 Overflow、右中对齐、金色、不拦射线；
+    /// 文本框贴暗带右边、内缩 LvPadX）。离线出图核对：_tools\EGAssets EGHoverBadge.SelfTest。克隆落地之后到返回之前
+    /// 任一步抛出：先销毁克隆体与容器再原样上抛——不留显示着设备名的半成品克隆。</summary>
     internal static Cell CreateCell(DeviceHeadBarExt.Entry e, int index)
     {
         var cellGo = NewUiObject("EG_Buff" + index, e.RowRt);
@@ -78,7 +84,7 @@ internal static class DeviceHoverRow
         try
         {
             var cellRt = cellGo.GetComponent<RectTransform>();
-            AnchorLeftMiddle(cellRt, new Vector2(IconSize + IconTextGap + LvTextWidth, IconSize));
+            AnchorLeftMiddle(cellRt, new Vector2(CellWidth, IconSize));
 
             var iconGo = NewUiObject("EG_Icon", cellRt);
             var iconRt = iconGo.GetComponent<RectTransform>();
@@ -88,8 +94,20 @@ internal static class DeviceHoverRow
             img.preserveAspect = true;
             img.enabled = false;
 
+            var bandW = IconSize - 2f * LvBandInset;
+            var bandGo = NewUiObject("EG_LvBand", cellRt);
+            var bandRt = bandGo.GetComponent<RectTransform>();
+            bandRt.anchorMin = Vector2.zero;
+            bandRt.anchorMax = Vector2.zero;
+            bandRt.pivot = Vector2.zero;
+            bandRt.anchoredPosition = new Vector2(LvBandInset, LvBandInset);
+            bandRt.sizeDelta = new Vector2(bandW, LvBandHeight);
+            var bandImg = bandGo.AddComponent<UnityEngine.UI.Image>();
+            bandImg.color = new Color(0f, 0f, 0f, LvBandAlpha);
+            bandImg.raycastTarget = false;
+
             var src = e.Bar.Text_Name;
-            var raw = Object.Instantiate(src.gameObject, cellRt, false);
+            var raw = Object.Instantiate(src.gameObject, bandRt, false);
             lvGo = raw == null ? null : raw.TryCast<GameObject>();
             var lvRt = lvGo != null ? lvGo.GetComponent<RectTransform>() : null;
             var lv = lvGo != null ? lvGo.GetComponent<UnityEngine.UI.Text>() : null;
@@ -97,15 +115,20 @@ internal static class DeviceHoverRow
                 throw new InvalidOperationException("克隆 Text_Name 失败：Instantiate/RectTransform/Text 不可得");
 
             lvGo.name = "EG_Lv";
-            lv.resizeTextForBestFit = false;
+            lv.resizeTextForBestFit = true;
+            lv.resizeTextMinSize = LvFontMinSize;
+            lv.resizeTextMaxSize = LvFontSize;
             lv.fontSize = LvFontSize;
-            lv.horizontalOverflow = HorizontalWrapMode.Overflow;
+            lv.horizontalOverflow = HorizontalWrapMode.Wrap;
             lv.verticalOverflow = VerticalWrapMode.Overflow;
-            lv.alignment = TextAnchor.MiddleLeft;
+            lv.alignment = TextAnchor.MiddleRight;
             lv.color = Gold;
             lv.raycastTarget = false;
-            AnchorLeftMiddle(lvRt, new Vector2(LvTextWidth, IconSize));
-            lvRt.anchoredPosition = new Vector2(IconSize + IconTextGap, 0f);
+            lvRt.anchorMin = new Vector2(1f, 0.5f);
+            lvRt.anchorMax = new Vector2(1f, 0.5f);
+            lvRt.pivot = new Vector2(1f, 0.5f);
+            lvRt.sizeDelta = new Vector2(bandW, LvBandHeight);
+            lvRt.anchoredPosition = new Vector2(-LvPadX, 0f);
 
             return new Cell { Go = cellGo, Rt = cellRt, Img = img, Lv = lv };
         }
@@ -117,15 +140,16 @@ internal static class DeviceHoverRow
         }
     }
 
-    /// <summary>排行：行宽=格数×格宽+间距，水平居中于名字块，垂直中心取 RowCenterY；格子从左到右按登记顺序排。</summary>
+    /// <summary>排行：行宽=格数×格宽+间距，水平居中于名字块，垂直中心取 RowCenterY；格子锚在行左边中点，从左到右按登记顺序排
+    ///（横坐标自行的左边缘起算）。</summary>
     internal static void LayoutRow(DeviceHeadBarExt.Entry e, int count)
     {
-        var cellW = IconSize + IconTextGap + LvTextWidth;
+        var cellW = CellWidth;
         var rowW = count * cellW + (count - 1) * CellGap;
         e.RowRt.anchoredPosition = new Vector2(0f, RowCenterY);
         e.RowRt.sizeDelta = new Vector2(rowW, IconSize);
         for (var i = 0; i < count; i++)
-            e.Cells[i].Rt.anchoredPosition = new Vector2(-rowW / 2f + i * (cellW + CellGap), 0f);
+            e.Cells[i].Rt.anchoredPosition = new Vector2(i * (cellW + CellGap), 0f);
     }
 
     /// <summary>取证用：耐久条相关节点（Obj_Hp / Img_HpValue / Text_HpText）的矩形、锚点、位置、缩放、父节点，及其顶边换算到
