@@ -11,7 +11,7 @@ internal static class TeslaCoil
     internal const int Id = 99006;
     internal const int BaseAttack = 24;
     internal const string ResName = "P_TeslaCoil";
-    internal static readonly int[] Materials = { 20004, 20004, 20004, 20005, 20005, 20002 };   // 铁皮×3+木片×2+碎玻璃
+    internal static readonly int[] Materials = { 20372, 20372, 20372, 20372, 20372, 20372, 20372, 20372, 20372, 20371, 20371, 20371, 20371, 20371, 20371, 20312, 20312, 20312, 20312, 20312, 20312 };   // 电线×9+集成电路×6+钢化玻璃×6
 
     private const int DefenseLvKey = 4;
     private const string Lv4AppendText = "\\n新增：解锁 磁暴线圈";
