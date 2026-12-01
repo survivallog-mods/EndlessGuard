@@ -36,7 +36,8 @@ internal static class ModDevices
 
     internal static readonly Def Arrow = new Def(ArrowTower.Id, "eg_arrow_tower.png");
     internal static readonly Def Coil = new Def(TeslaCoil.Id, "eg_tesla_coil.png", biteByAll: true);
-    internal static readonly Def[] All = { Arrow, Coil };
+    internal static readonly Def Prism = new Def(PrismTower.Id, "eg_prism_tower.png", biteByAll: true);
+    internal static readonly Def[] All = { Arrow, Coil, Prism };
 
     private static readonly Dictionary<int, bool> IconReady = new();
 

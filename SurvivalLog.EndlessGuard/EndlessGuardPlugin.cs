@@ -42,6 +42,8 @@ public sealed class EndlessGuardPlugin : BasePlugin
     internal static ConfigEntry<float> TowerRangeStep;
     internal static ConfigEntry<bool> TeslaCoilEnabled;
     internal static ConfigEntry<bool> CoilLinkEnabled;
+    internal static ConfigEntry<bool> PrismTowerEnabled;
+    internal static ConfigEntry<bool> PrismForwardingEnabled;
 
     public override void Load()
     {
@@ -70,6 +72,8 @@ public sealed class EndlessGuardPlugin : BasePlugin
         TowerRangeStep = Config.Bind("Defense", "TowerRangeStep", 0.55f, "箭塔射程每级 +此格数（基础射程 3 格，Lv5=3+4×0.55=5.2 格全场大半纵深；改后立即重写等级行，设备面板于下次读档/重放时吸收新值）。");
         TeslaCoilEnabled = Config.Bind("Defense", "TeslaCoilEnabled", true, "注入新设备「磁暴线圈」：工作台配方（电线×9+集成电路×6+钢化玻璃×6）+ 防线 Lv4 解锁 + 四表数值行（ID 99006，模型走 assetbundle）。false=停止注入；已注入行为进程内存态，重启后干净。");
         CoilLinkEnabled = Config.Bind("Defense", "CoilLinkEnabled", true, "磁暴线圈联动增伤：在场每多一台磁暴线圈，全部线圈伤害一起提高（2 台 120%、3 台 150%、4 台 200%、5 台 300%，封顶 5 台；不看距离，在场即算）。悬停线圈可见当前联动档位。false=关闭，2 秒内伤害还原。");
+        PrismTowerEnabled = Config.Bind("Defense", "PrismTowerEnabled", true, "注入新设备「光棱塔」：工作台配方（铁皮×3+木片+碎玻璃×4）+ 防线 Lv4 解锁 + 四表数值行（ID 99007，模型走 assetbundle）。false=停止注入；重启后干净。");
+        PrismForwardingEnabled = Config.Bind("Defense", "PrismForwardingEnabled", true, "光棱塔支援合束：7 格内其他光棱塔向开火塔射支援光束，每座 +150% 基础伤害（最多 8 座），支援塔锁定 1.8 s 不开火；支援 ≥2 座时命中点 1.5 格内其他丧尸各受总伤害 40%。false=每发按单塔结算。");
 
         // 逐类挂载+异常隔离（2026-10-25 事故教训：PatchAll 整包挂载时单个补丁 IL 编译错会炸掉整个
         // Load()——Ticker/loaded 行全没执行，"补丁在跑轮询全无"的残废态。逐类隔离后坏一个不连坐）。
@@ -98,7 +102,8 @@ public sealed class EndlessGuardPlugin : BasePlugin
 
         Trace("loaded：cfg=" + Enabled.Value + "," + PreventNewFalls.Value + "," + RestoreFallenPoints.Value + "," + ExtendScavengePlans.Value
             + "；xp=" + (XPEnabled != null && XPEnabled.Value) + ",tower=" + (ArrowTowerEnabled != null && ArrowTowerEnabled.Value)
-            + ",coil=" + (TeslaCoilEnabled != null && TeslaCoilEnabled.Value) + ",link=" + (CoilLinkEnabled != null && CoilLinkEnabled.Value));
+            + ",coil=" + (TeslaCoilEnabled != null && TeslaCoilEnabled.Value) + ",link=" + (CoilLinkEnabled != null && CoilLinkEnabled.Value)
+            + ",prism=" + (PrismTowerEnabled != null && PrismTowerEnabled.Value) + ",fwd=" + (PrismForwardingEnabled != null && PrismForwardingEnabled.Value));
         Log.LogInfo("[EndlessGuard] 囤鼠桃园 loaded（拦沦陷/恢复/剥tag/规划扩展）");
         DeviceHoverContent.Register(CoilLink.HoverBuffs);
         SurvivalLog.ModShared.WelcomeTip.Install(Log);
@@ -137,6 +142,7 @@ internal sealed class GuardTicker : MonoBehaviour
         try { ArrowTower.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Tower: " + e.Message); }
         try { TeslaCoil.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Coil: " + e.Message); }
         try { CoilLink.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker CoilLink: " + e.Message); }   // 必须在 TeslaCoil.OnStep 之后：行注入先于档位写入
+        try { PrismTower.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Prism: " + e.Message); }
         try { DeviceRepairRule.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Repair: " + e.Message); }
     }
 }
@@ -172,6 +178,7 @@ internal sealed class FastInjectTicker : MonoBehaviour
             }
             if (ArrowTower.TryInjectFast()) Retire(trace: true);
             try { TeslaCoil.TryInjectFast(); } catch (Exception e) { EndlessGuardPlugin.Trace("[Coil] fast-inject: " + e.Message); }
+            try { PrismTower.TryInjectFast(); } catch (Exception e) { EndlessGuardPlugin.Trace("[Prism] fast-inject: " + e.Message); }
         }
         catch (Exception e) { EndlessGuardPlugin.Trace("[Tower] fast-inject: " + e.Message); }
     }
