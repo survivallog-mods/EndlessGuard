@@ -86,7 +86,19 @@ internal static class TeslaCoilModel
 
     private static void EnsureLoaded()
     {
-        if (_loaded) return;
+        if (_loaded)
+        {
+            if (Template != null) return;
+            if (_bundle == null) return;
+            try
+            {
+                LoadAssets();
+                Trace("[Coil] assets reclaimed by scene unload, reloaded from bundle: prefab=" + (Template != null)
+                      + " tex=" + (_albedo1 != null) + "/" + (_normal1 != null) + "/" + (_ao2 != null));
+            }
+            catch (Exception e) { Trace("[Coil] reload: " + e.Message); }
+            return;
+        }
         _loaded = true;
         try
         {
@@ -106,28 +118,10 @@ internal static class TeslaCoilModel
                 return;
             }
 
-            var names = _bundle.GetAllAssetNames();
-            for (var i = 0; i < names.Length; i++)
-            {
-                var n = names[i];
-                if (!n.ToLowerInvariant().EndsWith(".prefab")) continue;
-                var o = _bundle.LoadAsset(n);
-                Template = o == null ? null : o.TryCast<GameObject>();
-                break;
-            }
-            if (Template == null)
-            {
-                Trace("[Coil] prefab missing in bundle");
-                return;
-            }
-
-            _albedo1 = LoadTex("Assets/TeslaCoilExternal/textures/07___Default_1001_albedo.jpg");
-            _normal1 = LoadTex("Assets/TeslaCoilExternal/textures/07___Default_1001_normal.png");
-            _ao1 = LoadTex("Assets/TeslaCoilExternal/textures/07___Default_1001_AO.jpg");
-            _albedo2 = LoadTex("Assets/TeslaCoilExternal/textures/07___Default_1002_albedo.jpg");
-            _ao2 = LoadTex("Assets/TeslaCoilExternal/textures/07___Default_1002_AO.jpg");
-            Trace("[Coil] bundle loaded prefab=" + Template.name + " tex=" + (_albedo1 != null)
-                  + "/" + (_normal1 != null) + "/" + (_ao2 != null));
+            LoadAssets();
+            if (Template != null)
+                Trace("[Coil] bundle loaded prefab=" + Template.name + " tex=" + (_albedo1 != null)
+                      + "/" + (_normal1 != null) + "/" + (_ao2 != null));
         }
         catch (Exception e)
         {
@@ -137,6 +131,29 @@ internal static class TeslaCoilModel
                 Trace("[Coil] load: " + e.Message);
             }
         }
+    }
+
+    private static void LoadAssets()
+    {
+        var names = _bundle.GetAllAssetNames();
+        for (var i = 0; i < names.Length; i++)
+        {
+            var n = names[i];
+            if (!n.ToLowerInvariant().EndsWith(".prefab")) continue;
+            var o = _bundle.LoadAsset(n);
+            Template = o == null ? null : o.TryCast<GameObject>();
+            break;
+        }
+        if (Template == null)
+        {
+            Trace("[Coil] prefab missing in bundle");
+            return;
+        }
+        _albedo1 = LoadTex("Assets/TeslaCoilExternal/textures/07___Default_1001_albedo.jpg");
+        _normal1 = LoadTex("Assets/TeslaCoilExternal/textures/07___Default_1001_normal.png");
+        _ao1 = LoadTex("Assets/TeslaCoilExternal/textures/07___Default_1001_AO.jpg");
+        _albedo2 = LoadTex("Assets/TeslaCoilExternal/textures/07___Default_1002_albedo.jpg");
+        _ao2 = LoadTex("Assets/TeslaCoilExternal/textures/07___Default_1002_AO.jpg");
     }
 
     internal static void ApplyMaterials(GameObject inst, bool force)

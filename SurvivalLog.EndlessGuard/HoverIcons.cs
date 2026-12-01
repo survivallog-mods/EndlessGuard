@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace SurvivalLog.EndlessGuard;
 
-/// <summary>悬停弹窗 buff 图标：内嵌 PNG（Resources\，csproj EmbeddedResource）首次取用时解码成 Sprite，全会话共用一份；
+/// <summary>悬停弹窗 buff 图标：内嵌 PNG（Resources\，csproj EmbeddedResource）首次取用时解码成 Sprite，存活期间共用一份；
+/// 场景切换（退回主菜单等）触发的资源回收会清掉只被托管静态持有的 Sprite，下次取用发现已失效即自动重建；
 /// 缺失/解码失败返回 null 并落一条 trace（来源侧跳过该 buff，不画白块），本会话不再重试。换图=替换同名 PNG 重新构建。
 /// PNG 解码走 `ImageConversion.LoadImage_Injected`（固定住字节数组后按 `ManagedSpanWrapper{begin,length}` 直调），**不能用公开的
 /// `LoadImage`**：本机 interop 自相矛盾（2026-11-29 实机 trace 实证）——`ImageConversionModule.dll` 里 `LoadImage` 的实现按
@@ -16,25 +17,27 @@ namespace SurvivalLog.EndlessGuard;
 internal static class HoverIcons
 {
     private static Sprite _coilLink;
-    private static bool _tried;
+    private static bool _failed;
 
     internal static Sprite CoilLink
     {
         get
         {
-            if (_tried) return _coilLink;
-            _tried = true;
+            if (_failed) return null;
+            if (_coilLink != null) return _coilLink;
             try
             {
                 var bytes = ModDevices.ReadEmbeddedIcon("SurvivalLog.EndlessGuard.Resources.eg_buff_coil_link.png");
                 if (bytes == null)
                 {
+                    _failed = true;
                     EndlessGuardPlugin.Trace("[Hover] buff icon: 内嵌资源缺失（eg_buff_coil_link.png，查 csproj EmbeddedResource）");
                     return null;
                 }
                 var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                 if (!LoadPng(tex, bytes))
                 {
+                    _failed = true;
                     EndlessGuardPlugin.Trace("[Hover] buff icon: PNG 解码失败（eg_buff_coil_link.png）");
                     return null;
                 }
@@ -44,7 +47,7 @@ internal static class HoverIcons
                 EndlessGuardPlugin.Trace("[Hover] buff icon ok: " + tex.width + "x" + tex.height + " sprite=" + (sprite != null));
                 _coilLink = sprite;
             }
-            catch (Exception e) { EndlessGuardPlugin.Trace("[Hover] buff icon: " + e.Message); }
+            catch (Exception e) { _failed = true; EndlessGuardPlugin.Trace("[Hover] buff icon: " + e.Message); }
             return _coilLink;
         }
     }
