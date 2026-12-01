@@ -8,7 +8,8 @@ namespace SurvivalLog.ModShared
     /// 光棱塔特效绘制器（mod 运行时与 Unity 离线自测共用同一份源码；改外观先过 EGPrismSelfTest 出图自审）。
     /// 待机：玻璃柱 / 镜片亮度呼吸（Breathe）。开火（DrawFire，phase = 0.5 s 归一）：
     /// 0~0.16 充能（竖直细光束自底座升到出射点 + 塔顶闪白）→ 0.16~0.70 主光束（三层直线、随支援数增粗）+ 支援光束
-    ///（各支援塔镜组 → 主塔镜组）+ 命中闪白 → 支援 ≥2 时冲击光波（贴地、0.35 s 由 0.2 格扩到 1.5 格）与散射光束
+    ///（各支援塔镜组 → 主塔镜组，主光束宽度 ×(1+0.15N)、亮度 +8%/档）+ 命中闪白 → 支援 ≥2 时冲击光波（贴地、外缘半径
+    /// 0.35 s 由 0.2 格扩到 1.5 格 = 判定半径）与散射光束
     ///（命中点 → 每个扩散目标）→ 0.70~1.0 收束（核心先收、辉光淡出）。
     /// 主塔统一画全部元素；锚点（出射点 / 支援起点高度）在本类内按模型变换算，调用方只给世界坐标的逻辑位。
     /// </summary>
@@ -48,7 +49,7 @@ namespace SurvivalLog.ModShared
             _topFlash = r.NewDisc("TopFlash", disc, Color.white, true);
             _hitFlash = r.NewDisc("HitFlash", disc, Color.white, true);
             for (var i = 0; i < _scatterFlash.Length; i++) _scatterFlash[i] = r.NewDisc("ScatterFlash" + i, disc, Color.white, true);
-            _wave = r.NewDisc("Wave", PrismFxGeo.Ring(16, 40, 0.72f), WaveColor);
+            _wave = r.NewDisc("Wave", PrismFxGeo.Ring(16, 40, 0.88f), WaveColor);   // 亮环贴外缘：看到的环 ≈ 当前半径
             Hide();
         }
 
@@ -101,9 +102,10 @@ namespace SurvivalLog.ModShared
             var fade = phase <= MainEnd ? 1f : 1f - (phase - MainEnd) / (1f - MainEnd);
             var coreFade = phase <= MainEnd ? 1f : Mathf.Clamp01(1f - (phase - MainEnd) / 0.15f);
             _pts.Clear();
+            var lum = 1f + 0.08f * supportCount;                   // 亮度 +8%/档（spec §5.2），alpha 封顶 1
             _pts.AddRange(PrismFxGeo.Jitter(PrismFxGeo.Line(emit, target, 14), _rng, px));
             Put(_main, _pts, PrismFxGeo.Width(PrismFxGeo.GlowW, bs), PrismFxGeo.Width(PrismFxGeo.MidW, bs),
-                PrismFxGeo.Width(PrismFxGeo.CoreW, bs), fade, coreFade);
+                PrismFxGeo.Width(PrismFxGeo.CoreW, bs), fade * lum, coreFade);
 
             var coreLocal = PrismFxGeo.Width(PrismFxGeo.CoreW, bs);
             var lift = Vector3.up * (PrismFxGeo.MirrorY * model.lossyScale.y);
@@ -127,10 +129,10 @@ namespace SurvivalLog.ModShared
             var wp = (phase - ChargeEnd) / WaveSpan;
             if (wp >= 0f && wp <= 1f)
             {
-                var d = Mathf.Lerp(0.2f, 1.5f, wp);
+                var rad = Mathf.Lerp(0.2f, 1.5f, wp);                // 外缘半径 = 当前判定半径（0.2 → 1.5 格）
                 _wave.gameObject.SetActive(true);
                 _wave.transform.SetPositionAndRotation(targetFeet + Vector3.up * 0.04f, Quaternion.Euler(90f, 0f, 0f));
-                _wave.transform.localScale = new Vector3(d, d, 1f);
+                _wave.transform.localScale = new Vector3(rad * 2f, rad * 2f, 1f);   // Ring 是单位直径网格：缩放 = 直径
                 _wave.sharedMaterial.SetColor("_Color", Alpha(WaveColor, WaveColor.a * (1f - wp)));
             }
             var sp = (phase - ChargeEnd) / ScatterSpan;
@@ -185,8 +187,8 @@ namespace SurvivalLog.ModShared
             TeslaFxGeo.Ribbon(e.GlowMesh, pts, camPos, gs, gs);
             TeslaFxGeo.Ribbon(e.MidMesh, pts, camPos, ms, ms);
             TeslaFxGeo.Ribbon(e.CoreMesh, pts, camPos, cs, cs);
-            e.GlowMat.SetColor("_Color", Alpha(GlowColor, GlowColor.a * fade));
-            e.MidMat.SetColor("_Color", Alpha(MidColor, MidColor.a * fade));
+            e.GlowMat.SetColor("_Color", Alpha(GlowColor, Mathf.Min(1f, GlowColor.a * fade)));
+            e.MidMat.SetColor("_Color", Alpha(MidColor, Mathf.Min(1f, MidColor.a * fade)));
         }
 
         private void Flash(MeshRenderer mr, Vector3 at, float diameter, float alpha, Quaternion rot)

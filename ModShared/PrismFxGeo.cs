@@ -72,7 +72,7 @@ namespace SurvivalLog.ModShared
         }
 
         /// <summary>光波环的半宽（直径单位）：alpha 在 innerRatio±RingHalfWidth 之外为 0。</summary>
-        public const float RingHalfWidth = 0.14f;
+        public const float RingHalfWidth = 0.12f;
 
         /// <summary>冲击光波：直径 1 的环，顶点色 alpha 以 innerRatio 为峰、向内外各 RingHalfWidth 线性衰减到 0（中心与外缘全透明）。
         /// 结构同 TeslaFxMeshes.Disc（中心扇 + rings−1 层四边条，半径均匀）：顶点 1 + rings×seg，三角形索引 (seg + (rings−1)×seg×2)×3。</summary>

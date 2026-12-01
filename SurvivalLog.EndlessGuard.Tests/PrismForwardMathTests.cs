@@ -45,7 +45,9 @@ public class PrismForwardMathTests
     [Theory]
     [InlineData(0, 1.0f)]
     [InlineData(1, 1.15f)]
+    [InlineData(2, 1.30f)]
     [InlineData(3, 1.45f)]
+    [InlineData(4, 1.60f)]
     [InlineData(8, 2.2f)]
     [InlineData(9, 2.2f)]
     public void BeamScale_IsLinearCapped(int supportCount, float expected)

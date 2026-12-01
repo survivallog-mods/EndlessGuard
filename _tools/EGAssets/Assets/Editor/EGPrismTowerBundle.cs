@@ -255,9 +255,10 @@ namespace EGAssets
                 var set = n == "Body" ? "1001" : isGlass ? "1003" : "1002";
                 var m = new Material(lit) { name = "Prism_" + n };
                 m.SetTexture("_BaseMap", Tex(set + "_albedo.jpg"));
-                m.SetColor("_BaseColor", isGlass ? new Color(1f, 1f, 1f, 0.55f) : n == "Body" ? new Color(1.55f, 1.40f, 1.40f) : new Color(1.08f, 1.08f, 1.08f));
-                m.SetFloat("_Metallic", isGlass ? 0.20f : 0.70f);
-                m.SetFloat("_Smoothness", isGlass ? 0.85f : 0.74f);
+                var isBody = n == "Body";                                // 与运行时 PrismTowerModel.ApplyMaterials 同值
+                m.SetColor("_BaseColor", isGlass ? new Color(1f, 1f, 1f, 0.55f) : isBody ? new Color(1.55f, 1.40f, 1.40f) : new Color(1.08f, 1.08f, 1.08f));
+                m.SetFloat("_Metallic", isGlass ? 0.20f : isBody ? 0.10f : 0.70f);
+                m.SetFloat("_Smoothness", isGlass ? 0.85f : isBody ? 0.45f : 0.74f);
                 if (!isGlass)
                 {
                     m.SetTexture("_BumpMap", Tex(set + "_normal.png"));

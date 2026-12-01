@@ -208,12 +208,12 @@ Spec：`docs/superpowers/specs/2026-12-01-prism-tower-design.md`（含原版机�
 **攻击方式【作者决议】**：每发实时判定，不是线圈的常驻档位。`PrismForward.PrismFirePatch`（Harmony prefix / postfix / finalizer）挂 `TowerCombatManager.FireDevice`，与功能 5 的 `FireDevicePatch` 同方法、**不挂顺序属性**（光棱塔不在经验名单，另一个补丁读到的 Attack 只影响被 `Award` 丢弃的 xp；`DeviceFired` 由 `ArrowTowerFx` 按家具 id 忽略；锁定跳过时另一个 prefix 的状态无害）：
 - prefix：非光棱塔一次比较即出；总开关 / `PrismTowerEnabled` 关 → 放行；锁定中 → 返回 false 跳过原方法；`PrismForwardingEnabled` 关 → 只发事件（主光束特效照常）；否则扫 7 格内同层（|Δy|≤1.5）未锁定的其他光棱塔、按距离升序取 8（`PrismForwardMath.PickSupporters`），快照主目标位（防主目标死于主命中后取不到位），`device.Attack = Round(40×(1+1.5N))`（AwayFromZero），给支援塔写锁（到期 = 现在 + 该塔攻击间隔，缩放时间，表超 256 清空）。
 - postfix（原方法正常返回）：N≥2 时对命中点 1.5 格内、同层、非主目标的丧尸各调一次 `Zombie.TakeHpDamage(Round(合束攻击力×0.4))`（固定值、不过护甲、不含天赋——与作者「最高 520×40%」口径一致），发 `PrismFired`（载荷 `PrismFireEvent`，回收对象，处理器当帧拷贝）。
-- finalizer（任何路径都跑，含原方法抛异常——Harmony 此时只跑 finalizer）：`Attack` 还原，唯一落点。
+- `Attack` 还原双落点：postfix 在扩散 / 事件之前幂等还原并清 `_pending`（正常路径）；finalizer 兜底（任何路径都跑，含原方法抛异常——Harmony 此时只跑 finalizer；本仓库此前无 finalizer 先例，IL2CPP 运行时未实证，不把还原只押在它身上）。prefix 首行 `if (_pending) return true` 防上一发未还原或嵌套调用覆盖 `_baseAttack`。实机对账：`fire N=1 atk 40→100` 的下一行 base 必须回到 40。
 - 官方计时器实证（11-19 build `TickDevices` 0x2910270）：每轮 `[rbx+7C]-=dt → RerollAttackInterval → FireDevice`，最多 4 发追帧 → 支援塔被跳过时计时器已复位，**丢一整发**（≈锁定到期再开火），与原版「支援塔浪费火力」一致。
 
-**特效**（`ModShared/PrismFxGeo / PrismFxRig / PrismFxPainter`，离线自测 `EGPrismSelfTest` 共用同一份源码：几何断言 + 标定相机 28 帧 + `prism_review.py` 与原版并排审核图）：待机镜组旋转 + 玻璃材质 `_BaseColor` 亮度在 [0.8,1.0] 呼吸（LDR 下不能超 1）；开火 0.5 s = 充能 0.08（竖直细光束自底座升到出射点 + 塔顶闪白）→ 主光束 0.27（三层直线 8%/4%/1.5% 塔高、宽度 ×(1+0.15N)、屏幕最小 8/4/2 px；支援光束由主塔统一画；命中闪白 ZTest Always 盖在躯干上）→ 收束 0.15；N≥2 时贴地冲击光波（0.35 s 直径 0.2→1.5 格，窄环 alpha 剖面）+ 散射光束（宽=核心 30%，0.12 s）。网格对象一次性创建、每帧原地重填（线圈版每帧 new Mesh）。
+**特效**（`ModShared/PrismFxGeo / PrismFxRig / PrismFxPainter`，离线自测 `EGPrismSelfTest` 共用同一份源码：几何断言 + 标定相机 28 帧 + `prism_review.py` 与原版并排审核图）：待机镜组旋转 + 玻璃材质 `_BaseColor` 亮度在 [0.8,1.0] 呼吸（LDR 下不能超 1）；开火 0.5 s = 充能 0.08（竖直细光束自底座升到出射点 + 塔顶闪白）→ 主光束 0.27（三层直线 8%/4%/1.5% 塔高、宽度 ×(1+0.15N)、屏幕最小 8/4/2 px；支援光束由主塔统一画；命中闪白 ZTest Always 盖在躯干上）→ 收束 0.15；N≥2 时贴地冲击光波（0.35 s 外缘半径 0.2→1.5 格 = 判定半径，亮环贴外缘；自测断言终态世界半径 = 1.5）+ 散射光束（宽=核心 30%，0.12 s）；开火时镜组锁角。网格对象一次性创建、每帧原地重填（线圈版每帧 new Mesh）。
 
-**六件事**：`ModDevices.Prism` 登记（图标落盘 / 被咬 / 修理规则自动覆盖）、`DeviceModel.Finalize`（罩体 2.0×4.2×2.0 局部）、`ArrowTowerModel.SupplyCore` 分流、`PrismTowerModel` 含退菜单后资源回收自愈（同线圈）。不进经验名单，不注册悬停 buff 来源。
+**六件事**：`ModDevices.Prism` 登记（图标落盘 / 被咬 / 修理规则自动覆盖）；表注入成功当拍即 `PrismTowerModel.Arm()`（不等下一 tick）、`DeviceModel.Finalize`（罩体 2.0×4.2×2.0 局部）、`ArrowTowerModel.SupplyCore` 分流、`PrismTowerModel` 含退菜单后资源回收自愈（同线圈）。不进经验名单，不注册悬停 buff 来源。
 
 **实机验证：待作者执行**（spec §10 第 2~7 步）。离线：单测 220/220（新增 34）、编译 0 错误、离线自测 PASS、线圈自测回归 PASS。
 

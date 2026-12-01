@@ -13,7 +13,8 @@ namespace SurvivalLog.EndlessGuard;
 /// prefix 扫 7 格内同层未锁定的其他光棱塔为支援塔（最多 8），把合束攻击力 Round(40×(1+1.5N)) 临时写进组件
 /// Attack，并给支援塔写一个「攻击间隔」长的锁定；官方 FireDevice 按合束值结算主目标伤害；postfix 对 N≥2 的
 /// 开火结算扩散（命中点 1.5 格内其他丧尸各受 合束攻击力×40%，固定值，直调 Zombie.TakeHpDamage）并发 PrismFired
-/// 事件；finalizer 把 Attack 还原。
+/// 事件；Attack 还原走 postfix（正常路径，幂等）+ finalizer（兜底：Harmony 在原方法抛异常时不跑 postfix、只跑 finalizer）。
+/// 本仓库此前没有 finalizer 先例，IL2CPP 运行时未实证，所以不把还原只押在它身上。
 ///
 /// 官方计时器实证（11-19 build，TowerCombatManager.TickDevices 0x2910270）：每轮 `[rbx+7C] -= dt` →
 /// `RerollAttackInterval`（复位计时器）→ `FireDevice`，最多 4 发追帧。支援塔被本补丁跳过（锁定中）时计时器已经复位，
@@ -95,6 +96,7 @@ internal static class PrismForward
             {
                 if (furniture == null || device == null) return true;
                 if (DeviceXpMath.BaseCfgOf(furniture.AgentConfigId) != PrismTower.Id) return true;   // 非光棱塔：一次比较即出
+                if (_pending) return true;                        // 上一发的还原未落地（或嵌套调用）：不动 Attack，留给它的 finalizer
                 if (!GateOn()) return true;
                 var id = furniture.InstanceId;
                 if (IsLocked(id))
@@ -129,16 +131,23 @@ internal static class PrismForward
                 var n = Ev.SupportCount;
                 var boosted = Ev.TotalDamage;
                 var baseAtk = _baseAttack;
+                device.Attack = _baseAttack;                      // 还原（正常路径）；finalizer 见 _pending=false 即跳过，幂等
+                _pending = false;
                 if (n >= PrismForwardMath.DiffusionMinSupport && !float.IsNaN(Ev.Target.y)) ApplyDiffusion();
                 try { PrismFired?.Invoke(Ev); }
                 catch (Exception e) { EndlessGuardPlugin.Trace("[Prism] PrismFired 消费者异常: " + e.Message); }
-                TraceLimited(ref _fireTraced, 6, "[Prism] fire N=" + n + " atk " + baseAtk + "→" + boosted
-                                             + " sup=[" + string.Join(",", Ev.SupporterIds) + "] diff=" + Ev.DiffusionTargets.Count);
+                if (_fireTraced < 6)
+                {
+                    _fireTraced++;
+                    EndlessGuardPlugin.Trace("[Prism] fire N=" + n + " atk " + baseAtk + "→" + boosted
+                                             + " sup=[" + string.Join(",", Ev.SupporterIds) + "] diff=" + Ev.DiffusionTargets.Count
+                                             + "（下一发 base 应回 " + baseAtk + "：还原的直接证据）");
+                }
             }
             catch (Exception e) { WarnOnce("[Prism] postfix: " + e.Message); }
         }
 
-        /// <summary>任何路径都跑（含原方法抛异常）：Attack 还原的唯一落点。</summary>
+        /// <summary>任何路径都跑（含原方法抛异常）：Attack 还原的兜底。正常路径已由 postfix 还原并清 _pending，此处跳过。</summary>
         private static Exception Finalizer(Furniture furniture, TowerDeviceComponent device, Exception __exception)
         {
             try { if (_pending && device != null) device.Attack = _baseAttack; }

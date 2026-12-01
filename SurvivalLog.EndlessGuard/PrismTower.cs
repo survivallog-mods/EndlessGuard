@@ -54,7 +54,9 @@ internal static class PrismTower
             return true;
         }
         Inject(td, fu, it, pl, dl);
-        return SentinelsGreen(td, fu, it, pl, dl);
+        if (!SentinelsGreen(td, fu, it, pl, dl)) return false;
+        PrismTowerModel.Arm();        // 注入当拍即武装：不等下一次 tick（快注入 ticker 退役后窗口最长 2 s，期间装塔会无模型）
+        return true;
     }
 
     private static bool SentinelsGreen(

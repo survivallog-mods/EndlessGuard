@@ -130,18 +130,35 @@ namespace EGAssets
                 Render(cam, rt, Path.Combine(dir, "fire_n3_" + i + ".png"), wideCrop);
                 if (i == 5) Render(cam, rt, Path.Combine(dir, "fire_n3_full.png"), 0, 0, W, H);
             }
-            for (var i = 0; i < 4; i++)
+            for (var i = 0; i < 5; i++)
             {
                 painter.DrawFire(target, mainFeet, supPos, supPos.Count, diffTargets, 0.16f + 0.175f * i, 0.2f + i * 0.0875f);
                 Render(cam, rt, Path.Combine(dir, "shock_" + (i + 1) + ".png"), shockCrop);
             }
+            // 光波终态（wp=1）：外缘半径必须等于判定半径 1.5 格（spec §5.3「视觉与判定一致」）——Ring 是单位直径网格，
+            // 缩放若按半径直接给，视觉半径只有判定半径的一半
+            AssertWaveRadius(painter, target, mainFeet, supPos, diffTargets, 1.5f);
             painter.Dispose();
 
             TeslaFxRig.SetCameraOverride(null);
             cam.targetTexture = null;
             rt.Release();
             DestroyImmediate(rt);
-            Debug.Log("[FxSelfTest] PASS frames=" + (6 + 8 + 8 + 1 + 1 + 4) + " -> " + dir);
+            Debug.Log("[FxSelfTest] PASS frames=" + (6 + 8 + 8 + 1 + 1 + 5) + " -> " + dir);
+        }
+
+        /// <summary>画一帧光波终态并断言其世界外缘半径 = 期望值（MeshRenderer.bounds 的 x / z 半长）。</summary>
+        private static void AssertWaveRadius(PrismFxPainter painter, Vector3 target, Vector3 feet,
+            List<Vector3> sup, List<Vector3> diff, float expected)
+        {
+            painter.DrawFire(target, feet, sup, sup.Count, diff, 0.16f + 0.70f, 1f);
+            MeshRenderer wave = null;
+            foreach (var mr in UnityEngine.Object.FindObjectsOfType<MeshRenderer>())
+                if (mr.gameObject.name == "Wave" && mr.gameObject.activeInHierarchy) wave = mr;
+            Assert(wave != null, "光波终态应可见（wp=1）");
+            var r = wave.bounds.extents.x;
+            Assert(Mathf.Abs(r - expected) < 0.05f, "光波外缘半径应为 " + expected + "（=判定半径），实际 " + r.ToString("F3"));
+            Assert(Mathf.Abs(wave.bounds.extents.z - expected) < 0.05f, "光波外缘 z 半径应为 " + expected + "，实际 " + wave.bounds.extents.z.ToString("F3"));
         }
 
         /// <summary>几何断言：任一不符抛 Exception（批处理退出码 1）。</summary>

@@ -79,14 +79,14 @@ internal sealed class PrismTowerFx : MonoBehaviour
         catch (Exception e) { Trace("[PrismFx] init: " + e.Message); }
     }
 
-    private void Update()
+    public void Update()
     {
         if (!_ready) return;
         try
         {
             var udt = Time.unscaledDeltaTime;     // 待机用真实时间：暂停时镜组仍在转、仍在呼吸
             _t += udt;
-            if (_rig != null) _rig.Rotate(0f, RigDegPerSec * udt, 0f, Space.World);
+            if (_rig != null && !_firing) _rig.Rotate(0f, RigDegPerSec * udt, 0f, Space.World);   // 开火时镜组锁角（原版：发射前机构停转）
             _scanTimer -= udt;
             if (_scanTimer <= 0f)
             {
@@ -122,7 +122,7 @@ internal sealed class PrismTowerFx : MonoBehaviour
     {
         try
         {
-            if (e == null || !_ready || !IsOwnModel(e.MainId)) return;
+            if (e == null || !_ready || float.IsNaN(e.Target.y) || !IsOwnModel(e.MainId)) return;   // 无主目标位：画不了，本发不显示
             _target = e.Target;
             _targetFeet = e.TargetFeet;
             _supportCount = e.SupportCount;
@@ -222,7 +222,7 @@ internal sealed class PrismTowerFx : MonoBehaviour
         }
     }
 
-    private void OnDestroy()
+    public void OnDestroy()
     {
         try { PrismForward.PrismFired -= OnPrismFired; } catch { }
         try { if (_painter != null) _painter.Dispose(); }
