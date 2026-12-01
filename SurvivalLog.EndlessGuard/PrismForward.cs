@@ -46,7 +46,6 @@ internal static class PrismForward
     private static bool _pending;
     private static int _baseAttack;
     private static long _mainTargetId;
-    private static float _mainTargetFeetY;
     private static float _range = -1f;
     private static int _fireTraced, _lockTraced;
     private static string _lastWarn;
@@ -153,7 +152,7 @@ internal static class PrismForward
     private static void SnapshotTarget(Il2CppSystem.Collections.Generic.IReadOnlyList<long> aliveIds)
     {
         _mainTargetId = 0;
-        _mainTargetFeetY = 0f;
+        Ev.TargetFeet = Vector3.zero;
         var list = aliveIds != null ? aliveIds.TryCast<Il2CppSystem.Collections.Generic.List<long>>() : null;
         if (list == null || list.Count == 0) return;
         var id = list[0];
@@ -162,7 +161,7 @@ internal static class PrismForward
         if (tc == null) return;
         var p = tc.Position;
         _mainTargetId = id;
-        _mainTargetFeetY = p.y;
+        Ev.TargetFeet = p;
         Ev.Target = p + Vector3.up * TeslaCoilFx.BodyHeightOf(id, p);
     }
 
@@ -253,7 +252,7 @@ internal static class PrismForward
                 var tc = TeslaCoilFx.GetComp<TransformComponent>(z);
                 if (tc == null) continue;
                 var p = tc.Position;
-                if (!PrismForwardMath.InDiffusionRange(p.x - t.x, p.y - _mainTargetFeetY, p.z - t.z)) continue;
+                if (!PrismForwardMath.InDiffusionRange(p.x - t.x, p.y - Ev.TargetFeet.y, p.z - t.z)) continue;
                 z.TakeHpDamage(dmg);
                 Ev.DiffusionTargets.Add(p + Vector3.up * TeslaCoilFx.BodyHeightOf(id, p));
             }

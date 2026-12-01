@@ -22,6 +22,9 @@
     <Compile Include="../ModShared/TeslaFxRig.cs" />
     <Compile Include="../ModShared/TeslaFxMeshes.cs" />
     <Compile Include="../ModShared/TeslaFxPainter.cs" />
+    <Compile Include="../ModShared/PrismFxGeo.cs" />
+    <Compile Include="../ModShared/PrismFxRig.cs" />
+    <Compile Include="../ModShared/PrismFxPainter.cs" />
     <EmbeddedResource Include="scavenge_plans.json" />
     <EmbeddedResource Include="Resources\eg_arrow_tower.png" />
     <EmbeddedResource Include="Resources\eg_tesla_coil.png" />
