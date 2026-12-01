@@ -249,8 +249,9 @@ internal sealed class TeslaCoilFx : MonoBehaviour
     }
 
     /// <summary>躯干中心高度=模型 Renderer 包围盒中心 − 逻辑位置；取不到模型时按 0.9m。
-    /// 闪电落点用这个值，保证链电穿躯干而不是从头顶连过去。按丧尸 instanceId 缓存——受击即死的丧尸模型已回收，靠缓存值落点。</summary>
-    private float BodyHeightOf(long id, Vector3 pos)
+    /// 闪电落点用这个值，保证链电穿躯干而不是从头顶连过去。按丧尸 instanceId 缓存——受击即死的丧尸模型已回收，靠缓存值落点。
+    /// internal static：光棱塔（PrismForward）复用同一份缓存与量法。</summary>
+    internal static float BodyHeightOf(long id, Vector3 pos)
     {
         if (id != 0 && BodyOffset.TryGetValue(id, out var cached)) return cached;
         var off = 0.9f;
@@ -289,7 +290,8 @@ internal sealed class TeslaCoilFx : MonoBehaviour
         return off;
     }
 
-    private static T GetComp<T>(BaseAgent a) where T : BaseEntity
+    /// <summary>组件按 Type 索引直达（internal：光棱塔 PrismForward 复用）。</summary>
+    internal static T GetComp<T>(BaseAgent a) where T : BaseEntity
     {
         try
         {
