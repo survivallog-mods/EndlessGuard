@@ -90,3 +90,4 @@ Config file: `BepInEx\config\com.local.survivallog.endlessguard.cfg`. Key knobs:
 
 **Credits**
 By Night (Douyin 166660371). Free for personal use. Do NOT re-upload or redistribute anywhere without permission.
+3D models "Red Alert 2 - Soviet Tesla coil" and "Red Alert 2 - Allied Prism tower" by Ska-Ara (https://sketchfab.com/ska-ara), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
