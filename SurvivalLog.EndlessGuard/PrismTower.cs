@@ -49,7 +49,10 @@ internal static class PrismTower
         _iconWeb = ModDevices.EnsureIcon(ModDevices.Prism);   // 专属图标落盘先行（结果定图标走专属还是木板退路）
 
         if (SentinelsGreen(td, fu, it, pl, dl))
+        {
+            PrismTowerModel.Arm();
             return true;
+        }
         Inject(td, fu, it, pl, dl);
         return SentinelsGreen(td, fu, it, pl, dl);
     }

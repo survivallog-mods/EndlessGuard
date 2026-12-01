@@ -290,6 +290,12 @@ internal static class ArrowTowerModel
                 if (coil != null) return coil;
                 return fallback;
             }
+            if (path.IndexOf(PrismTower.ResName, StringComparison.Ordinal) >= 0)
+            {
+                var prism = PrismTowerModel.Supply(path, root, worldStays, localPos, localEuler, localScale);
+                if (prism != null) return prism;
+                return fallback;
+            }
             if (path.IndexOf(ArrowTower.ResName, StringComparison.Ordinal) < 0) return fallback;
             if (EndlessGuardPlugin.Enabled != null && !EndlessGuardPlugin.Enabled.Value) return fallback;
             if (EndlessGuardPlugin.ArrowTowerEnabled != null && !EndlessGuardPlugin.ArrowTowerEnabled.Value)
