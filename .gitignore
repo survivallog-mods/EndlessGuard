@@ -12,5 +12,8 @@ _tools/EGAssets/Assets/Shared/
 _tools/EGAssets/*.log
 # 外部模型的原始贴图约 60MB，不入库；来源 Sketchfab「Red Alert 2 - Soviet Tesla coil」（CC-BY，Ska-Ara），重打 bundle 前需放回
 _tools/EGAssets/Assets/TeslaCoilExternal/textures/
+# 光棱塔原始贴图约 58MB，不入库；来源 Sketchfab「Red Alert 2 - Allied Prism tower」（CC BY 4.0，Ska-Ara），重打 bundle 前需放回
+# （zip 内 source/model.zip → model/textures，只取 7 张：1001/1002 的 albedo/normal/AO、1003 的 albedo）
+_tools/EGAssets/Assets/PrismTowerExternal/textures/
 # 离线自测的审核出图
 _candidates/

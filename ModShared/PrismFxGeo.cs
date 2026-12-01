@@ -13,12 +13,12 @@ namespace SurvivalLog.ModShared
     {
         /// <summary>归一总高（m，模型局部）。</summary>
         public const float TowerH = 4.2f;
-        /// <summary>镜组中心 / 光束出射点高度。</summary>
-        public const float MirrorY = 3.65f;
+        /// <summary>镜组中心（MirrorFrame 2.899~4.200 的中点，DumpParts 实测）/ 光束出射点（镜片顶 4.143 下方）。</summary>
+        public const float MirrorY = 3.55f;
         public const float EmitY = 3.95f;
-        /// <summary>玻璃柱底 / 顶（呼吸用的参考区间）。</summary>
-        public const float PillarY0 = 1.05f;
-        public const float PillarY1 = 1.70f;
+        /// <summary>玻璃柱底 / 顶（PillarGlass 0.630~2.019，DumpParts 实测）。</summary>
+        public const float PillarY0 = 0.63f;
+        public const float PillarY1 = 2.02f;
         /// <summary>主光束三层宽度（占塔高比例）：辉光 8% / 中带 4% / 核心 1.5%。</summary>
         public const float GlowW = 0.08f;
         public const float MidW = 0.04f;
