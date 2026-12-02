@@ -41,7 +41,6 @@ public sealed class EndlessGuardPlugin : BasePlugin
     internal static ConfigEntry<float> SandbagDefFactor;
     internal static ConfigEntry<float> TowerRangeStep;
     internal static ConfigEntry<bool> TeslaCoilEnabled;
-    internal static ConfigEntry<bool> CoilLinkEnabled;
 
     public override void Load()
     {
@@ -69,7 +68,6 @@ public sealed class EndlessGuardPlugin : BasePlugin
         SandbagDefFactor = Config.Bind("Defense", "SandbagDefFactor", 0.88f, "沙包每级受伤×此系数（0.88=每级减伤 12%，比武器类更能扛；改后立即重写等级行，设备面板于下次读档/重放时吸收新值）。");
         TowerRangeStep = Config.Bind("Defense", "TowerRangeStep", 0.55f, "箭塔射程每级 +此格数（基础射程 3 格，Lv5=3+4×0.55=5.2 格全场大半纵深；改后立即重写等级行，设备面板于下次读档/重放时吸收新值）。");
         TeslaCoilEnabled = Config.Bind("Defense", "TeslaCoilEnabled", true, "注入新设备「磁暴线圈」：工作台配方（电线×9+集成电路×6+钢化玻璃×6）+ 防线 Lv4 解锁 + 四表数值行（ID 99006，模型走 assetbundle）。false=停止注入；已注入行为进程内存态，重启后干净。");
-        CoilLinkEnabled = Config.Bind("Defense", "CoilLinkEnabled", true, "磁暴线圈联动增伤：在场每多一台磁暴线圈，全部线圈伤害一起提高（2 台 120%、3 台 150%、4 台 200%、5 台 300%，封顶 5 台；不看距离，在场即算）。悬停线圈可见当前联动档位。false=关闭，2 秒内伤害还原。");
 
         // 逐类挂载+异常隔离（2026-10-25 事故教训：PatchAll 整包挂载时单个补丁 IL 编译错会炸掉整个
         // Load()——Ticker/loaded 行全没执行，"补丁在跑轮询全无"的残废态。逐类隔离后坏一个不连坐）。
@@ -98,7 +96,7 @@ public sealed class EndlessGuardPlugin : BasePlugin
 
         Trace("loaded：cfg=" + Enabled.Value + "," + PreventNewFalls.Value + "," + RestoreFallenPoints.Value + "," + ExtendScavengePlans.Value
             + "；xp=" + (XPEnabled != null && XPEnabled.Value) + ",tower=" + (ArrowTowerEnabled != null && ArrowTowerEnabled.Value)
-            + ",coil=" + (TeslaCoilEnabled != null && TeslaCoilEnabled.Value) + ",link=" + (CoilLinkEnabled != null && CoilLinkEnabled.Value));
+            + ",coil=" + (TeslaCoilEnabled != null && TeslaCoilEnabled.Value));
         Log.LogInfo("[EndlessGuard] 囤鼠桃园 loaded（拦沦陷/恢复/剥tag/规划扩展）");
         DeviceHoverContent.Register(CoilLink.HoverBuffs);
         SurvivalLog.ModShared.WelcomeTip.Install(Log);

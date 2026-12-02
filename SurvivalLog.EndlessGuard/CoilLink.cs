@@ -49,8 +49,7 @@ internal static class CoilLink
         var coils = new List<Furniture>();
         coils.AddRange(CoilsInPlay());
 
-        var linkOn = EndlessGuardPlugin.CoilLinkEnabled == null || EndlessGuardPlugin.CoilLinkEnabled.Value;
-        var target = CoilLinkMath.TargetTier(coils.Count, linkOn);
+        var target = CoilLinkMath.TierOf(coils.Count);
         var expected = CoilLinkMath.BoostedAttack(TeslaCoil.BaseAttack, target);
 
         var dict = BagTable.Cm()?._Config_TowerDevice_Dict;

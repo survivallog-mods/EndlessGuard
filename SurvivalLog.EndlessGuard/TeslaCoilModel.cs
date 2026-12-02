@@ -13,6 +13,7 @@ namespace SurvivalLog.EndlessGuard;
 internal static class TeslaCoilModel
 {
     private const float InstallScale = 0.56f;   // bundle 内 4.1m → 安装 2.3m
+    private const string BundleResource = "SurvivalLog.EndlessGuard.Resources.endlessguard_tesla";
 
     /// <summary>外形参数（prefab 局部坐标，随安装缩放）：罩体罩住塔身与红板，头栏锚在球顶上方。</summary>
     private static readonly DeviceModel.Shape CoilShape =
@@ -106,6 +107,7 @@ internal static class TeslaCoilModel
                 ClassInjector.RegisterTypeInIl2Cpp<TeslaCoilFx>();
 
             var path = Path.Combine(Paths.PluginPath, "EndlessGuard", "assets", "endlessguard_tesla");
+            EnsureBundleFile(path);
             if (!File.Exists(path))
             {
                 Trace("[Coil] bundle missing: " + path);
@@ -131,6 +133,24 @@ internal static class TeslaCoilModel
                 Trace("[Coil] load: " + e.Message);
             }
         }
+    }
+
+    private static void EnsureBundleFile(string path)
+    {
+        try
+        {
+            using var s = typeof(TeslaCoilModel).Assembly.GetManifestResourceStream(BundleResource);
+            if (s == null) return;
+            var fi = new FileInfo(path);
+            if (fi.Exists && fi.Length == s.Length) return;
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            var tmp = path + ".tmp";
+            using (var fs = File.Create(tmp)) s.CopyTo(fs);
+            File.Move(tmp, path, true);
+            Trace("[Coil] bundle extracted: " + path + " (" + s.Length + " bytes)");
+        }
+        catch (Exception e) { Trace("[Coil] extract bundle: " + e.Message); }
     }
 
     private static void LoadAssets()
