@@ -80,8 +80,10 @@ public class PrismForwardMathTests
     [Fact]
     public void InDiffusionRange_InclusiveAtBoundary()
     {
-        Assert.True(PrismForwardMath.InDiffusionRange(1.5f, 0f, 0f));
-        Assert.False(PrismForwardMath.InDiffusionRange(1.51f, 0f, 0f));
+        // 恰 2.0 含、2.01 不含；旧半径 1.5~2.0 之间现在也算（作者 2026-12-02 调大）；dy 边界仍按同层容差 1.5
+        Assert.True(PrismForwardMath.InDiffusionRange(2f, 0f, 0f));
+        Assert.False(PrismForwardMath.InDiffusionRange(2.01f, 0f, 0f));
+        Assert.True(PrismForwardMath.InDiffusionRange(1.6f, 0f, 0f));
         Assert.True(PrismForwardMath.InDiffusionRange(0f, 1.5f, 0f));
         Assert.False(PrismForwardMath.InDiffusionRange(0f, 1.51f, 0f));
         Assert.True(PrismForwardMath.InDiffusionRange(0f, 0f, 0f));

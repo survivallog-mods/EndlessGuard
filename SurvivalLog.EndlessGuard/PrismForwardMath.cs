@@ -27,8 +27,9 @@ internal static class PrismForwardMath
     /// <summary>触发扩散所需的最少支援塔数（作者决议：主 1 + 支援 2）。</summary>
     internal const int DiffusionMinSupport = 2;
 
-    /// <summary>扩散半径（格 = 世界单位，含边界）。</summary>
-    internal const float DiffusionRadius = 1.5f;
+    /// <summary>扩散半径（格 = 世界单位，含边界）。作者 2026-12-02 由 1.5 调为 2；
+    /// 光波终态半径须同值（ModShared/PrismFxGeo.DiffusionRadius，共享源码不能引用 mod 程序集，两处须同步改）。</summary>
+    internal const float DiffusionRadius = 2f;
 
     /// <summary>同层判定：|Δy| ≤ 此值视为同层（防跨楼层支援 / 隔层扩散）。</summary>
     internal const float FloorTolerance = 1.5f;

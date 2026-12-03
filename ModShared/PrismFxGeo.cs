@@ -27,6 +27,15 @@ namespace SurvivalLog.ModShared
         public const float ThickStep = 0.15f;
         public const int MaxSupport = 8;
 
+        /// <summary>待机能量柱辉光宽度（模型局部）：罩住整圈玻璃杆（PillarGlass xz 外径 0.75）。</summary>
+        public const float PillarGlowW = 0.74f;
+        /// <summary>待机镜面辉光片直径（模型局部）：MirrorGlass 外径 1.5。</summary>
+        public const float MirrorGlowD = 1.5f;
+
+        /// <summary>扩散判定半径（格 = 世界单位）：冲击光波终态的外缘半径。与 mod 侧 PrismForwardMath.DiffusionRadius 同值
+        ///（共享源码不能引用 mod 程序集，两处须同步改）。</summary>
+        public const float DiffusionRadius = 2f;
+
         /// <summary>主光束宽度倍率：1 + 0.15N（N 夹到 0..8）。</summary>
         public static float BeamScaleOf(int supportCount) =>
             1f + ThickStep * Mathf.Clamp(supportCount, 0, MaxSupport);

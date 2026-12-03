@@ -94,7 +94,7 @@ internal static class PrismTower
         catch (Exception e) { EndlessGuardPlugin.Trace("[Prism] Inject: " + e.Message); }
     }
 
-    /// <summary>塔数值：光棱塔定位——全设备射程最远（7 格）、间隔比线圈快、单发最高、单体；合束伤害由 PrismForward 每发临时写入。</summary>
+    /// <summary>塔数值：光棱塔定位——全设备射程最远（9 格，作者 2026-12-02 由 7 调大；支援半径随之 = 射程）、间隔比线圈快、单发最高、单体；合束伤害由 PrismForward 每发临时写入。</summary>
     private static void InjectTower(Il2CppSystem.Collections.Generic.Dictionary<int, GameCore.HotUpdate.Config_TowerDevice> td)
     {
         if (!td.TryGetValue(Id, out var t) || t == null)
@@ -109,7 +109,7 @@ internal static class PrismTower
         t.ExclusiveCharacter = 0;
         t.Attack = BaseAttack;
         t.AttackInterval = 1.8f;
-        t.AttackRange = 7f;
+        t.AttackRange = 9f;
         t.BurstCount = 1;
         t.HitSlowRatio = 0f;
         t.HitSlowSeconds = 0f;
@@ -137,7 +137,7 @@ internal static class PrismTower
         f.PawnPrice = 0;
         f.PurchaseRewardSetId = 0;
         f.InstallTime = 2400;
-        f.Des = "盟军光棱塔，向范围内目标发射直线光束。7 格内其他光棱塔自动支援合束，支援塔越多伤害越高。";
+        f.Des = "盟军光棱塔，向范围内目标发射直线光束。9 格内其他光棱塔自动支援合束，支援塔越多伤害越高。";
         f.Des_Local = f.Des;
         f.FurnitureType = 0;
         f.ShopPage = 0;

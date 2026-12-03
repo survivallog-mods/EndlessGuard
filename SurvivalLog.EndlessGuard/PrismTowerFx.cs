@@ -9,13 +9,13 @@ using UnityEngine;
 namespace SurvivalLog.EndlessGuard;
 
 /// <summary>
-/// 光棱塔特效组件（挂模型根）：待机镜组旋转 + 玻璃亮度呼吸 + 警戒扫描；只在收到本塔的 PrismFired（与伤害同帧）时画开火。
+/// 光棱塔特效组件（挂模型根）：待机镜组旋转 + 能量柱 / 镜面呼吸辉光 + 警戒扫描；只在收到本塔的 PrismFired（与伤害同帧）时画开火。
 /// 形态绘制全部委托 PrismFxPainter（与离线自测共用源码，改外观只动 ModShared）。
 /// 事件载荷是回收对象：收到即拷贝到本组件的列表，下一次开火前不再依赖它。
 /// </summary>
 internal sealed class PrismTowerFx : MonoBehaviour
 {
-    private const float DefaultRange = 7.0f;    // 配置行读不到时的兜底（=PrismTower.InjectTower 的 AttackRange）
+    private const float DefaultRange = 9.0f;    // 配置行读不到时的兜底（=PrismTower.InjectTower 的 AttackRange）
     private const float FireTime = 0.5f;
     private const float RigDegPerSec = 10f;
 
@@ -68,7 +68,7 @@ internal sealed class PrismTowerFx : MonoBehaviour
                 Trace("[PrismFx] FAIL 特效材质缺失 core=" + (core != null) + " glow=" + (glow != null) + " ring=" + (ring != null));
                 return;
             }
-            _rig = _model.Find("MirrorRig");
+            _rig = FindDeep(_model, "MirrorRig");
             _painter = new PrismFxPainter(_model, core, glow, ring);
             PrismForward.PrismFired += OnPrismFired;
             _painter.Hide();
@@ -165,6 +165,16 @@ internal sealed class PrismTowerFx : MonoBehaviour
         if (!dxz.HasValue) return false;
         var d = dxz.Value - _model.position;
         return d.x * d.x + d.z * d.z <= 1f;
+    }
+
+    /// <summary>按名找后代（含失活）：模型经 DeviceModel.Finalize 后现有子件被整体归入 State01 节点，
+    /// Transform.Find 只搜直接子节点会落空（首版实机 rig=False，镜组不转）。</summary>
+    private static Transform FindDeep(Transform root, string name)
+    {
+        var all = root.GetComponentsInChildren<Transform>(true);
+        for (var i = 0; i < all.Length; i++)
+            if (all[i] != null && all[i].name == name) return all[i];
+        return null;
     }
 
     private static Vector3? OwnLogicPos(long furnitureId)

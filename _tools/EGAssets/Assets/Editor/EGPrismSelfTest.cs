@@ -117,6 +117,7 @@ namespace EGAssets
                 painter.Breathe(i * 0.33f, 0f);
                 Render(cam, rt, Path.Combine(dir, "idle_" + i.ToString("D2") + ".png"), idleCrop);
             }
+            AssertIdleGlow(painter);   // 待机辉光必须在（实机曾整段缺失）
             var none = new List<Vector3>();
             for (var i = 1; i <= 8; i++)
             {
@@ -135,9 +136,9 @@ namespace EGAssets
                 painter.DrawFire(target, mainFeet, supPos, supPos.Count, diffTargets, 0.16f + 0.175f * i, 0.2f + i * 0.0875f);
                 Render(cam, rt, Path.Combine(dir, "shock_" + (i + 1) + ".png"), shockCrop);
             }
-            // 光波终态（wp=1）：外缘半径必须等于判定半径 1.5 格（spec §5.3「视觉与判定一致」）——Ring 是单位直径网格，
+            // 光波终态（wp=1）：外缘半径必须等于判定半径（spec §5.3「视觉与判定一致」）——Ring 是单位直径网格，
             // 缩放若按半径直接给，视觉半径只有判定半径的一半
-            AssertWaveRadius(painter, target, mainFeet, supPos, diffTargets, 1.5f);
+            AssertWaveRadius(painter, target, mainFeet, supPos, diffTargets, PrismFxGeo.DiffusionRadius);
             painter.Dispose();
 
             TeslaFxRig.SetCameraOverride(null);
@@ -145,6 +146,32 @@ namespace EGAssets
             rt.Release();
             DestroyImmediate(rt);
             Debug.Log("[FxSelfTest] PASS frames=" + (6 + 8 + 8 + 1 + 1 + 5) + " -> " + dir);
+        }
+
+        /// <summary>待机辉光断言（周期 2 s：峰 t=0.5、谷 t=1.5）：谷时能量柱三层有网格且辉光透明度明显更低；
+        /// 峰时镜面辉光片可见且直径随安装缩放。最后停在峰，后续开火帧由 DrawFire 首句 Hide 清掉。</summary>
+        private static void AssertIdleGlow(PrismFxPainter painter)
+        {
+            MeshFilter pillar = null;
+            MeshRenderer mirror = null;
+            foreach (var mf in UnityEngine.Object.FindObjectsOfType<MeshFilter>())
+                if (mf.gameObject.name == "PillarGlow") pillar = mf;
+            foreach (var mr in UnityEngine.Object.FindObjectsOfType<MeshRenderer>())
+                if (mr.gameObject.name == "MirrorGlow") mirror = mr;
+            Assert(pillar != null, "待机能量柱辉光节点应存在");
+
+            painter.Breathe(1.5f, 0f);                               // 谷
+            var trough = pillar.GetComponent<MeshRenderer>().sharedMaterial.GetColor("_Color").a;
+            Assert(pillar.sharedMesh.vertexCount == 7 * 8, "待机谷值的能量柱辉光应为 7 点 ribbon，实际顶点 " + pillar.sharedMesh.vertexCount);
+            Assert(trough < 0.5f, "待机谷值辉光透明度应明显低，实际 " + trough);
+
+            painter.Breathe(0.5f, 0f);                               // 峰
+            var peak = pillar.GetComponent<MeshRenderer>().sharedMaterial.GetColor("_Color").a;
+            Assert(pillar.sharedMesh.vertexCount == 7 * 8, "待机峰值的能量柱辉光应为 7 点 ribbon，实际顶点 " + pillar.sharedMesh.vertexCount);
+            Assert(peak - trough > 0.3f, "待机呼吸峰谷透明度差应 > 0.3，实际 峰 " + peak + " 谷 " + trough);
+            Assert(mirror != null && mirror.gameObject.activeInHierarchy, "待机镜面辉光片应可见");
+            Assert(Mathf.Abs(mirror.bounds.extents.x * 2f - PrismFxGeo.MirrorGlowD * Scale) < 0.02f,
+                "镜面辉光片直径应为 " + PrismFxGeo.MirrorGlowD * Scale + "（随安装缩放），实际 " + mirror.bounds.extents.x * 2f);
         }
 
         /// <summary>画一帧光波终态并断言其世界外缘半径 = 期望值（MeshRenderer.bounds 的 x / z 半长）。</summary>

@@ -6,10 +6,11 @@ namespace SurvivalLog.ModShared
 {
     /// <summary>
     /// 光棱塔特效绘制器（mod 运行时与 Unity 离线自测共用同一份源码；改外观先过 EGPrismSelfTest 出图自审）。
-    /// 待机：玻璃柱 / 镜片亮度呼吸（Breathe）。开火（DrawFire，phase = 0.5 s 归一）：
+    /// 待机（Breathe）：能量柱辉光 + 镜面辉光片 2 s 周期呼吸（additive 自发光——暗玻璃上只改反照率看不出变化，实机证实），
+    /// 玻璃材质 _BaseColor 同步呼吸。开火（DrawFire，phase = 0.5 s 归一）：
     /// 0~0.16 充能（竖直细光束自底座升到出射点 + 塔顶闪白）→ 0.16~0.70 主光束（三层直线、随支援数增粗）+ 支援光束
     ///（各支援塔镜组 → 主塔镜组，主光束宽度 ×(1+0.15N)、亮度 +8%/档）+ 命中闪白 → 支援 ≥2 时冲击光波（贴地、外缘半径
-    /// 0.35 s 由 0.2 格扩到 1.5 格 = 判定半径）与散射光束
+    /// 0.35 s 由 0.2 格扩到判定半径（PrismFxGeo.DiffusionRadius））与散射光束
     ///（命中点 → 每个扩散目标）→ 0.70~1.0 收束（核心先收、辉光淡出）。
     /// 主塔统一画全部元素；锚点（出射点 / 支援起点高度）在本类内按模型变换算，调用方只给世界坐标的逻辑位。
     /// </summary>
@@ -27,10 +28,10 @@ namespace SurvivalLog.ModShared
         private static readonly Color WaveColor = new Color(0.847f, 0.753f, 0.941f, 0.7f);    // #D8C0F0
 
         private readonly PrismFxRig _rig;
-        private readonly PrismFxRig.Elem _main, _charge;
+        private readonly PrismFxRig.Elem _main, _charge, _pillar;
         private readonly PrismFxRig.Elem[] _scatter = new PrismFxRig.Elem[PrismFxGeo.MaxSupport];
         private readonly MeshFilter[] _support = new MeshFilter[PrismFxGeo.MaxSupport];
-        private readonly MeshRenderer _topFlash, _hitFlash, _wave;
+        private readonly MeshRenderer _topFlash, _hitFlash, _wave, _mirrorGlow;
         private readonly MeshRenderer[] _scatterFlash = new MeshRenderer[PrismFxGeo.MaxSupport];
         private readonly List<Vector3> _pts = new List<Vector3>();
         private readonly System.Random _rng = new System.Random(977);
@@ -40,6 +41,7 @@ namespace SurvivalLog.ModShared
             var r = _rig = new PrismFxRig(model, core, glow, ring);
             _main = r.NewElem("Main", GlowColor, MidColor, CoreColor);
             _charge = r.NewElem("Charge", GlowColor, MidColor, CoreColor);
+            _pillar = r.NewElem("Pillar", GlowColor, MidColor, CoreColor);
             for (var i = 0; i < _scatter.Length; i++)
             {
                 _scatter[i] = r.NewElem("Scatter" + i, Alpha(SupportColor, 0.5f), Alpha(SupportColor, 0.8f), CoreColor);
@@ -50,16 +52,19 @@ namespace SurvivalLog.ModShared
             _hitFlash = r.NewDisc("HitFlash", disc, Color.white, true);
             for (var i = 0; i < _scatterFlash.Length; i++) _scatterFlash[i] = r.NewDisc("ScatterFlash" + i, disc, Color.white, true);
             _wave = r.NewDisc("Wave", PrismFxGeo.Ring(16, 40, 0.88f), WaveColor);   // 亮环贴外缘：看到的环 ≈ 当前半径
+            _mirrorGlow = r.NewDisc("MirrorGlow", disc, Alpha(GlowColor, 0.38f));  // 非 overlay：被墙体 / 躯干正常遮挡
             Hide();
         }
 
         // ───────────────────────── 帧绘制 ─────────────────────────
 
-        /// <summary>待机呼吸：玻璃材质 _BaseColor 亮度在 [0.8, 1.0] 间以 2 s 为周期起伏（LDR 下不能超 1，故只往下呼吸），
-        /// 警戒时幅度 +50%。保留 alpha（玻璃透明度）。</summary>
+        /// <summary>待机呼吸（2 s 周期；警戒时幅度 +50%）：① 玻璃材质 _BaseColor 亮度 [0.8, 1.0]（保留 alpha）；
+        /// ② 能量柱辉光 + 镜面辉光片的透明度同步起伏。开火帧由 DrawFire 首句 Hide 清掉。</summary>
         public void Breathe(float t, float alert)
         {
-            var k = 1f - 0.1f * (1f - Mathf.Sin(2f * Mathf.PI * t / 2f)) * (1f + 0.5f * alert);
+            var s = 0.5f * (1f - Mathf.Sin(2f * Mathf.PI * t / 2f));   // 0=峰 1=谷
+            var depth = 1f + 0.5f * alert;
+            var k = 1f - 0.2f * s * depth;
             var glass = _rig.Glass;
             for (var i = 0; i < glass.Count; i++)
             {
@@ -69,6 +74,23 @@ namespace SurvivalLog.ModShared
                 c.r = c.g = c.b = k;
                 m.SetColor("_BaseColor", c);
             }
+
+            var model = _rig.Model;
+            if (model == null) return;
+            var a = Mathf.Clamp(0.85f - 0.6f * s * depth, 0.05f, 0.9f);
+            _pts.Clear();
+            _pts.AddRange(PrismFxGeo.Line(model.TransformPoint(new Vector3(0f, PrismFxGeo.PillarY0, 0f)),
+                model.TransformPoint(new Vector3(0f, PrismFxGeo.PillarY1, 0f)), 6));
+            Put(_pillar, _pts, PrismFxGeo.PillarGlowW, PrismFxGeo.PillarGlowW * 0.5f, PrismFxGeo.PillarGlowW * 0.2f,
+                a / GlowColor.a, 1f);
+            _pillar.CoreMat.SetColor("_Color", Alpha(CoreColor, a));       // 核心也呼吸（光束的核心恒亮）
+
+            var cam = TeslaFxRig.ActiveCamera();
+            _mirrorGlow.gameObject.SetActive(true);
+            _mirrorGlow.transform.SetPositionAndRotation(model.TransformPoint(new Vector3(0f, PrismFxGeo.MirrorY, 0f)),
+                cam != null ? cam.transform.rotation : Quaternion.identity);
+            _mirrorGlow.transform.localScale = Vector3.one * (PrismFxGeo.MirrorGlowD * model.lossyScale.y);
+            _mirrorGlow.sharedMaterial.SetColor("_Color", Alpha(GlowColor, Mathf.Clamp(0.38f - 0.28f * s * depth, 0.04f, 0.5f)));
         }
 
         /// <summary>开火一帧。target = 主目标躯干中心；targetFeet = 主目标脚位（光波贴地用）；supportFrom = 各支援塔逻辑位
@@ -129,7 +151,7 @@ namespace SurvivalLog.ModShared
             var wp = (phase - ChargeEnd) / WaveSpan;
             if (wp >= 0f && wp <= 1f)
             {
-                var rad = Mathf.Lerp(0.2f, 1.5f, wp);                // 外缘半径 = 当前判定半径（0.2 → 1.5 格）
+                var rad = Mathf.Lerp(0.2f, PrismFxGeo.DiffusionRadius, wp);   // 外缘半径 = 当前判定半径
                 _wave.gameObject.SetActive(true);
                 _wave.transform.SetPositionAndRotation(targetFeet + Vector3.up * 0.04f, Quaternion.Euler(90f, 0f, 0f));
                 _wave.transform.localScale = new Vector3(rad * 2f, rad * 2f, 1f);   // Ring 是单位直径网格：缩放 = 直径
@@ -160,6 +182,7 @@ namespace SurvivalLog.ModShared
         {
             _main.Clear();
             _charge.Clear();
+            _pillar.Clear();
             for (var i = 0; i < _scatter.Length; i++)
             {
                 _scatter[i].Clear();
@@ -169,6 +192,7 @@ namespace SurvivalLog.ModShared
             _topFlash.gameObject.SetActive(false);
             _hitFlash.gameObject.SetActive(false);
             _wave.gameObject.SetActive(false);
+            _mirrorGlow.gameObject.SetActive(false);
         }
 
         public void Dispose() => _rig.Dispose();

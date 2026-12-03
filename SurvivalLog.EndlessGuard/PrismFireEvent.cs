@@ -8,7 +8,8 @@ internal sealed class PrismFireEvent
 {
     /// <summary>主塔家具 InstanceId。</summary>
     internal long MainId;
-    /// <summary>主目标躯干中心（prefix 快照，防主目标死于主命中后取不到位）；任一分量为 NaN = 未解析到。</summary>
+    /// <summary>主目标躯干中心（官方 FireDevice 实际受击者，开火窗口内捕获，取受击瞬间的逻辑位）；
+    /// 任一分量为 NaN = 本发无受击（不扩散、不显示）。</summary>
     internal Vector3 Target;
     /// <summary>主目标脚位（逻辑位，贴地）——冲击光波贴地用。</summary>
     internal Vector3 TargetFeet;
