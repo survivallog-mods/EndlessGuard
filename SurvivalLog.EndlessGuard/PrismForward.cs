@@ -10,80 +10,51 @@ using UnityEngine;
 namespace SurvivalLog.EndlessGuard;
 
 /// <summary>
-/// 光棱塔支援合束 + 扩散运行时（spec §3.3 / §3.4 / §6.4）。每发光棱塔开火：
-/// prefix 扫 9 格（=射程）内同层未锁定的其他光棱塔为支援塔（最多 8），把合束攻击力 Round(40×(1+1.5N)) 临时写进组件
-/// Attack，并给支援塔上锁到主塔下一发之前（原版 PrismSupportDelay=ROF，见 LockSupporters）；官方 FireDevice 按合束值结算主目标伤害；postfix 对 N≥2 的
-/// 开火结算扩散（命中点 2 格内其他丧尸各受 合束攻击力×40%，固定值，直调 Zombie.TakeHpDamage）并发 PrismFired
-/// 事件；Attack 还原走 postfix（正常路径，幂等）+ finalizer（兜底：Harmony 在原方法抛异常时不跑 postfix、只跑 finalizer）。
+/// 光棱塔支援网运行时（数值见 PrismForwardMath）。每发光棱塔开火：prefix 先接力选支援网得 N，射程提到 Range(N)，射程内没丧尸就
+/// 不当主塔（跳过官方开火，不拉支援）；否则每座支援塔扣一半单发电费、和主塔一样重新走一个（缩短后的）攻击间隔，再把合束攻击力
+/// Round(40×(1+1.5N)) 与射程临时写进组件；官方 FireDevice 按临时值结算主目标伤害；postfix 对 N≥2 的开火结算扩散（命中点 2 格内
+/// 其他丧尸各受 合束攻击力×扩散比例，直调 Zombie.TakeHpDamage）并发 PrismFired 事件；Attack / AttackRangeSqr 还原走 postfix
+///（正常路径，幂等）+ finalizer（兜底：Harmony 在原方法抛异常时不跑 postfix、只跑 finalizer）。
+///
+/// 一座塔一个计时器（支援也算攻击），没有独立的支援锁定。官方计时器 AttackTimerSeconds 是「自上次开火起已过秒数」：
+/// 11-19 build `TowerCombatManager.TickDevices` 0x2910270 每 0.25 s 一次 `[rbx+7C] += dt`，够 `CurrentIntervalSeconds`
+///（`RerollAttackInterval` = 配置间隔 × 随机 0.8~1.2 × 天赋）就减掉阈值、重掷、`FireDevice`，最多 4 发追帧；
+/// **不看有没有目标**（空放照样调 FireDevice）。所以「下一次开火提前到 间隔×(1−c)」= 把计时器预置成 间隔×c。
+/// 主塔的间隔官方刚重掷过；支援塔先调官方 `RerollAttackInterval`（只写 CurrentIntervalSeconds，无别的副作用）再预置——
+/// 每座都拿新的随机间隔，下一发由谁当主塔才会轮换（沿用旧间隔会让间隔短的那座一直抢先、别的塔永远轮不到）。
 ///
 /// 主目标（实机修正）：FireDevice 入参 aliveIds 是**全场存活丧尸清单**，不是本塔的受击目标——实际目标在官方方法
-/// 内部按射程裁定（DeviceXpRuntime.FireDevicePatch 头注同款实证）。首版拿 aliveIds[0] 当主目标，光束 / 冲击光波 /
-/// 扩散伤害全落在清单首元素（任意一只远处丧尸）身上。现与线圈 CoilFired 同口径：原方法执行期间捕获第一次
+/// 内部按射程裁定（DeviceXpRuntime.FireDevicePatch 头注同款实证）。与线圈 CoilFired 同口径：原方法执行期间捕获第一次
 /// Zombie.TakeHpDamage 的丧尸与逻辑位作主目标（PrismHitCapturePatch）；未捕获（闪避 / 无命中）= 本发不扩散、不显示。
-///
-/// 官方计时器实证（11-19 build，TowerCombatManager.TickDevices 0x2910270）：每轮 `[rbx+7C] -= dt` →
-/// `RerollAttackInterval`（复位计时器）→ `FireDevice`，最多 4 发追帧。支援塔被本补丁跳过（锁定中）时计时器已经复位，
-/// 所以它**丢一整发**，下一发在一个攻击间隔后（≈锁定到期）——与原版「支援塔被占用、浪费火力」一致。
 ///
 /// finalizer 只做还原兜底：Harmony 在原方法抛异常时不跑 postfix，只跑 finalizer。
 /// 不挂 [HarmonyBefore]/[HarmonyPriority]（顺序无关，已论证）：光棱塔不在经验名单，FireDevicePatch.Postfix 读到的
-/// Attack 只影响被 Award 丢弃的 xp；DeviceFired 由 ArrowTowerFx 按家具 id 查表忽略；锁定跳过时无论两个 prefix 谁先，
-/// 另一个 prefix 的状态都无害（FireDevicePatch 的 CoilFire 上一轮末已置 false）。
-/// 不写配置行、不写组件（除一次开火窗口内的 Attack）、不进存档、不显示悬停。
+/// Attack 只影响被 Award 丢弃的 xp；DeviceFired 由 ArrowTowerFx 按家具 id 查表忽略。
+/// 不写配置行、不写组件（除一次开火窗口内的 Attack / AttackRangeSqr）、不进存档、不显示悬停。
 /// </summary>
 internal static class PrismForward
 {
     /// <summary>主塔每发开火（与伤害同帧）。载荷为回收对象，当帧读完。</summary>
     internal static event Action<PrismFireEvent> PrismFired;
 
-    private const float DefaultRange = 9f;          // 配置行读不到时的兜底（=PrismTower.InjectTower 的 AttackRange；支援半径 = 射程）
-    private const float DefaultInterval = 1.8f;     // 主塔间隔读不到时的兜底
-    /// <summary>支援塔在主塔下一发之前这么久解锁（原版 PrismSupportDelay=ROF，两者同时到期；留余量防帧序抖动）。</summary>
-    private const float SupportFreeMargin = 0.1f;
-    private const int LockTableMax = 256;
+    /// <summary>支援塔每支援一次的电费 = 主塔单发单价 × 此比例（作者 2026-12-03 定：40 → 20）。</summary>
+    private const float SupportCostRatio = 0.5f;
 
-    /// <summary>支援锁定表：家具 InstanceId → 到期时刻（Time.time，缩放时间：暂停不消耗锁定）。按时间过期，无需主动清理。</summary>
-    private static readonly Dictionary<long, float> Locks = new();
     private static readonly PrismFireEvent Ev = new();
 
     // 候选缓冲只在一次 prefix 内有效
     private static readonly List<Furniture> Candidates = new();
     private static readonly List<Vector3> CandidatePos = new();
-    private static readonly List<int> Picked = new();
+    private static readonly List<SupportLink> Links = new();
 
     private static bool _pending, _capturing;
     private static int _baseAttack;
+    private static float _baseRangeSqr, _rangeNow, _supportCost;
     private static long _mainTargetId, _hitId, _mainShowId;
     private static Vector3 _hitPos;
-    private static float _range = -1f;
-    private static int _fireTraced, _lockTraced, _diffTraced;
+    private static Vector3? _mainPos;
+    private static int _fireTraced, _idleTraced, _diffTraced;
     private static string _lastWarn;
-
-    /// <summary>支援半径 = 配置行射程（塔座起算的水平半径）。</summary>
-    private static float Range
-    {
-        get
-        {
-            if (_range < 0f)
-            {
-                _range = DefaultRange;
-                try
-                {
-                    var td = BaseSingleton<ConfigManager>.Instance?.FindTowerDevice(PrismTower.Id);
-                    if (td != null && td.AttackRange > 0f) _range = td.AttackRange;
-                }
-                catch { }
-            }
-            return _range;
-        }
-    }
-
-    /// <summary>该光棱塔是否处于支援锁定中（不能开火、不能作为别人的支援候选）。</summary>
-    internal static bool IsLocked(long furnitureInstanceId)
-    {
-        try { return Locks.TryGetValue(furnitureInstanceId, out var until) && until > Time.time; }
-        catch { return false; }
-    }
 
     [HarmonyPatch]
     internal static class PrismFirePatch
@@ -103,30 +74,43 @@ internal static class PrismForward
             {
                 if (furniture == null || device == null) return true;
                 if (DeviceXpMath.BaseCfgOf(furniture.AgentConfigId) != PrismTower.Id) return true;   // 非光棱塔：一次比较即出
-                if (_pending) return true;                        // 上一发的还原未落地（或嵌套调用）：不动 Attack，留给它的 finalizer
+                if (_pending) return true;                        // 上一发的还原未落地（或嵌套调用）：不动组件，留给它的 finalizer
                 if (!GateOn()) return true;
-                var id = furniture.InstanceId;
-                if (IsLocked(id))
-                {
-                    TraceLimited(ref _lockTraced, 6, "[Prism] skip locked id=" + id);
-                    return false;                                   // 计时器已复位：丢一发（见类头）
-                }
                 var fwd = EndlessGuardPlugin.PrismForwardingEnabled == null || EndlessGuardPlugin.PrismForwardingEnabled.Value;
 
                 Ev.Reset();
-                Ev.MainId = id;
+                Ev.MainId = furniture.InstanceId;
                 _mainShowId = furniture.ShowInstanceId;         // 扩散命中的 DeviceFired 通知用（设备 showId）
+                _baseAttack = device.Attack;
+                _baseRangeSqr = device.AttackRangeSqr;
+                _supportCost = 0f;
+                var n = 0;
                 if (fwd)
                 {
-                    PickSupport(furniture);                         // 开关关：不扫候选、不锁，但事件照发（主光束特效仍要显示）
-                    LockSupporters(device);
+                    PickSupport(furniture);
+                    n = Links.Count;
+                    _rangeNow = PrismForwardMath.Range(n);
+                    if (n > 0 && _mainPos.HasValue && !HasTarget(_mainPos.Value, _rangeNow * _rangeNow))
+                    {
+                        TraceLimited(ref _idleTraced, 6, "[Prism] idle id=" + Ev.MainId + " N=" + n + " rng=" + _rangeNow.ToString("0.##"));
+                        return false;                           // 射程内没丧尸：不当主塔、不拉支援、不动计时器
+                    }
+                    Ev.TotalDamage = PrismForwardMath.BoostedAttack(_baseAttack, n);
+                    FillSupporters();
+                    if (n > 0) SpendSupporters(device, PrismForwardMath.IntervalCut(n));
                 }
-                Ev.TotalDamage = fwd ? PrismForwardMath.BoostedAttack(device.Attack, Ev.SupportCount) : device.Attack;
-                _baseAttack = device.Attack;
+                else
+                {
+                    Ev.TotalDamage = device.Attack;              // 开关关：不选网、不扣电、不缩冷却，但事件照发（主光束特效仍要显示）
+                }
                 _pending = true;
                 _hitId = 0;
                 _capturing = true;                                // 原方法执行期间：PrismHitCapturePatch 记主目标
-                if (fwd) device.Attack = Ev.TotalDamage;            // 最后一句：此后不得再有可抛异常的语句
+                if (n > 0)
+                {
+                    device.AttackRangeSqr = _rangeNow * _rangeNow;   // 最后两句：此后不得再有可抛异常的语句
+                    device.Attack = Ev.TotalDamage;
+                }
             }
             catch (Exception e) { _capturing = false; WarnOnce("[Prism] prefix: " + e.Message); return true; }
             return true;
@@ -136,12 +120,13 @@ internal static class PrismForward
         {
             try
             {
-                if (!_pending || furniture == null || Ev.MainId != furniture.InstanceId) return;   // 锁定跳过的那次没有 pending
+                if (!_pending || furniture == null || Ev.MainId != furniture.InstanceId) return;
                 _capturing = false;                               // 先关窗口：下面扩散自己打的 TakeHpDamage 不进捕获
                 var n = Ev.SupportCount;
                 var boosted = Ev.TotalDamage;
                 var baseAtk = _baseAttack;
                 device.Attack = _baseAttack;                      // 还原（正常路径）；finalizer 见 _pending=false 即跳过，幂等
+                device.AttackRangeSqr = _baseRangeSqr;
                 _pending = false;
                 ResolveTarget();
                 var traced = _fireTraced < 12;                     // 诊断只在留痕的前几发做（要再枚举一遍 agent）
@@ -155,6 +140,8 @@ internal static class PrismForward
                     EndlessGuardPlugin.Trace("[Prism] fire id=" + Ev.MainId + " t=" + Time.time.ToString("F2")
                                              + " iv=" + (device != null ? device.CurrentIntervalSeconds.ToString("0.##") : "?")
                                              + " N=" + n + " atk " + baseAtk + "→" + boosted
+                                             + " rng=" + _rangeNow.ToString("0.##")
+                                             + " supCost=" + _supportCost.ToString("0.##") + "×" + n
                                              + " sup=[" + string.Join(",", Ev.SupporterIds) + "] diff=" + Ev.DiffusionTargets.Count
                                              + " tgt=" + TargetDesc(furniture)
                                              + " inRange=" + cnt.Item1 + " near=" + cnt.Item2 + "/" + cnt.Item3
@@ -164,14 +151,17 @@ internal static class PrismForward
             catch (Exception e) { WarnOnce("[Prism] postfix: " + e.Message); }
         }
 
-        /// <summary>任何路径都跑（含原方法抛异常）：Attack 还原的兜底。正常路径已由 postfix 还原并清 _pending，此处跳过。
+        /// <summary>任何路径都跑（含原方法抛异常）：Attack / AttackRangeSqr 还原的兜底。正常路径已由 postfix 还原并清 _pending，此处跳过。
         /// 只还原本次开火主塔自己的组件（按 InstanceId 认主），不碰别的塔。</summary>
         private static Exception Finalizer(Furniture furniture, TowerDeviceComponent device, Exception __exception)
         {
             try
             {
                 if (_pending && device != null && furniture != null && Ev.MainId == furniture.InstanceId)
+                {
                     device.Attack = _baseAttack;
+                    device.AttackRangeSqr = _baseRangeSqr;
+                }
             }
             catch (Exception e) { WarnOnce("[Prism] finalizer: " + e.Message); }
             _capturing = false;
@@ -222,7 +212,7 @@ internal static class PrismForward
         return _hitId + "@" + Mathf.Sqrt(d.x * d.x + d.z * d.z).ToString("0.##");
     }
 
-    /// <summary>trace 诊断（扩散是否生效的现场）：① 主塔射程内的活丧尸数（0=空放；>0 且未命中=被官方闪避）；
+    /// <summary>trace 诊断（扩散是否生效的现场）：① 本发射程内的活丧尸数（0=空放；>0 且未命中=被官方闪避）；
     /// ② 主目标扩散半径内的其他活丧尸数（只看水平距离）；③ 其中同层的数。② 与 diff 不一致才是判定或扣血有问题。</summary>
     private static (int, int, int) CountZombies(Furniture main)
     {
@@ -230,7 +220,7 @@ internal static class PrismForward
         try
         {
             var mp = LogicPos(main);
-            var range = Range;
+            var range = _rangeNow;
             var hasTarget = _hitId != 0;
             var all = BaseSingleton<BattleLogicWorld>.Instance?._AgentManager?.GetAllAgent();
             for (var i = 0; i < (all != null ? all.Count : 0); i++)
@@ -255,36 +245,42 @@ internal static class PrismForward
         return (inRange, near, nearFloor);
     }
 
-    /// <summary>选支援塔：射程 9 格内、同层、未锁定、非自身的光棱塔，按距离升序最多 8 座。</summary>
+    /// <summary>选支援网：全部其他光棱塔为候选，PrismForwardMath.PickNetwork 从主塔逐层接力取最多 8 座。</summary>
     private static void PickSupport(Furniture main)
     {
-        Candidates.Clear();                                       // 三个缓冲先清再判早退：无候选时 LockSupporters 不得沿用上一发的下标
+        Candidates.Clear();
         CandidatePos.Clear();
-        Picked.Clear();
-        var mainPos = LogicPos(main);
-        if (!mainPos.HasValue) return;
-        Collect(mainPos.Value, main.InstanceId);
+        Links.Clear();
+        _mainPos = LogicPos(main);
+        if (!_mainPos.HasValue) return;
+        Collect(main.InstanceId);
         if (Candidates.Count == 0) return;
-        var px = mainPos.Value;
-        Picked.AddRange(PrismForwardMath.PickSupporters(Candidates.Count, _ => true, i =>
+        var px = _mainPos.Value.x; var py = _mainPos.Value.y; var pz = _mainPos.Value.z;
+        Links.AddRange(PrismForwardMath.PickNetwork(Candidates.Count, _ => true, i =>
         {
-            var d = CandidatePos[i] - px;
-            return d.x * d.x + d.z * d.z;
+            var d = CandidatePos[i];
+            return (d.x - px, d.y - py, d.z - pz);
         }));
-        for (var k = 0; k < Picked.Count; k++)
-        {
-            Ev.SupporterIds.Add(Candidates[Picked[k]].InstanceId);
-            Ev.SupporterOrigins.Add(CandidatePos[Picked[k]]);
-        }
-        Ev.SupportCount = Picked.Count;
     }
 
-    private static void Collect(Vector3 mainPos, long mainId)
+    /// <summary>把入选网写进事件：支援塔位 + 各自的上家位（直连 = 主塔；接力 = 它连着的那座塔）。</summary>
+    private static void FillSupporters()
+    {
+        Ev.SupportCount = Links.Count;
+        for (var k = 0; k < Links.Count; k++)
+        {
+            var link = Links[k];
+            Ev.SupporterIds.Add(Candidates[link.Idx].InstanceId);
+            Ev.SupporterOrigins.Add(CandidatePos[link.Idx]);
+            Ev.SupporterTo.Add(link.Parent < 0 ? new Vector3(float.NaN, float.NaN, float.NaN) : CandidatePos[Links[link.Parent].Idx]);
+        }
+    }
+
+    private static void Collect(long mainId)
     {
         if (!BaseSingleton<BattleLogicWorld>.IsInstanceCreated) return;
         var all = BaseSingleton<BattleLogicWorld>.Instance?._AgentManager?.GetAllAgent();
         if (all == null) return;
-        var range = Range;
         for (var i = 0; i < all.Count; i++)
         {
             try
@@ -292,10 +288,8 @@ internal static class PrismForward
                 var f = all[i]?.TryCast<Furniture>();
                 if (f == null || f.IsDead || f.InstanceId == mainId) continue;
                 if (DeviceXpMath.BaseCfgOf(f.AgentConfigId) != PrismTower.Id) continue;
-                if (IsLocked(f.InstanceId)) continue;
                 var p = LogicPos(f);
                 if (!p.HasValue) continue;
-                if (!PrismForwardMath.InSupportRange(p.Value.x - mainPos.x, p.Value.y - mainPos.y, p.Value.z - mainPos.z, range)) continue;
                 Candidates.Add(f);
                 CandidatePos.Add(p.Value);
             }
@@ -303,30 +297,58 @@ internal static class PrismForward
         }
     }
 
-    /// <summary>给每座支援塔写锁：到期 = 主塔下一发之前 SupportFreeMargin（读主塔刚重掷的 CurrentIntervalSeconds）。
-    /// 原版 PrismSupportDelay=45 帧 = ROF 45 帧：支援塔恰在主塔下一发时解放。本作间隔带抖动——首版按支援塔的名义间隔
-    ///（1.8 s）上锁，主塔实际间隔常短于它，下一发打过来时支援塔全在锁里 → N=0 单体射击、其余塔干等（实机「联动不生效」）。</summary>
-    private static void LockSupporters(TowerDeviceComponent mainDevice)
+    /// <summary>官方 FireDevice 的选目标口径（0x290B8F7..0x290BA12）：活丧尸、到塔座的水平距离平方 ≤ 射程平方。
+    /// 枚举不了按「有目标」放行（退化为普通开火），不因读不到清单吞掉真目标。</summary>
+    private static bool HasTarget(Vector3 towerPos, float rangeSqr)
     {
-        if (Picked.Count == 0) return;
-        if (Locks.Count > LockTableMax) Locks.Clear();
-        var busy = mainDevice != null ? mainDevice.CurrentIntervalSeconds : 0f;
-        if (busy <= 0.1f) busy = mainDevice != null ? mainDevice.AttackTimerSeconds : 0f;
-        if (busy <= 0.1f) busy = DefaultInterval;
-        busy = Mathf.Max(busy - SupportFreeMargin, 0.2f);
-        var now = Time.time;
-        for (var k = 0; k < Picked.Count; k++)
+        try
+        {
+            var all = BaseSingleton<BattleLogicWorld>.Instance?._AgentManager?.GetAllAgent();
+            if (all == null) return true;
+            for (var i = 0; i < all.Count; i++)
+            {
+                var z = all[i]?.TryCast<Zombie>();
+                if (z == null || z.IsDead) continue;
+                var p = TeslaCoilFx.GetComp<TransformComponent>(z)?.Position;
+                if (!p.HasValue) continue;
+                var dx = p.Value.x - towerPos.x; var dz = p.Value.z - towerPos.z;
+                if (dx * dx + dz * dz <= rangeSqr) return true;
+            }
+            return false;
+        }
+        catch { return true; }
+    }
+
+    /// <summary>支援也算攻击：主塔与每座支援塔都重新走一个攻击间隔（缩短后，见类头的计时器方向）。
+    /// 支援塔另扣 SupportCostRatio × 单发电费，走官方扣储电 + 战斗面板统计两个入口（官方 2 组电费折扣同样适用）。</summary>
+    private static void SpendSupporters(TowerDeviceComponent mainDevice, float advance)
+    {
+        mainDevice.AttackTimerSeconds = mainDevice.CurrentIntervalSeconds * advance;
+        var unit = mainDevice.PowerCostPerHit;
+        _supportCost = unit > 0f ? unit * SupportCostRatio * Mathf.Max(0f, 1f - PowerManager.GetPowerCostGroupRatio(2)) : 0f;
+        var world = BaseSingleton<BattleLogicWorld>.Instance;
+        var power = world?._PowerManager;
+        var tower = world?._TowerCombatManager;
+        var clock = tower != null ? tower.CombatClockSeconds : 0f;
+        for (var k = 0; k < Links.Count; k++)
         {
             try
             {
-                var f = Candidates[Picked[k]];
-                Locks[f.InstanceId] = now + busy;
+                var comp = TeslaCoilFx.GetComp<TowerDeviceComponent>(Candidates[Links[k].Idx]);
+                if (comp == null) continue;
+                comp.RerollAttackInterval();
+                comp.AttackTimerSeconds = comp.CurrentIntervalSeconds * advance;
+                if (power != null && _supportCost > 0f)
+                {
+                    power.ConsumeStoredPower(_supportCost);
+                    comp.RecordFireConsumption(clock, _supportCost);
+                }
             }
-            catch (Exception e) { WarnOnce("[Prism] lock: " + e.Message); }
+            catch (Exception e) { WarnOnce("[Prism] spend: " + e.Message); }
         }
     }
 
-    /// <summary>扩散：命中点 2 格内、同层、非主目标的丧尸各受 Round(合束攻击力×0.4)，直调官方扣血入口。</summary>
+    /// <summary>扩散：命中点 2 格内、同层、非主目标的丧尸各受 Round(合束攻击力×扩散比例)，直调官方扣血入口。</summary>
     private static void ApplyDiffusion()
     {
         if (!BaseSingleton<BattleLogicWorld>.IsInstanceCreated) return;

@@ -94,9 +94,10 @@ namespace SurvivalLog.ModShared
         }
 
         /// <summary>开火一帧。target = 主目标躯干中心；targetFeet = 主目标脚位（光波贴地用）；supportFrom = 各支援塔逻辑位
-        ///（贴地，本类内抬到镜组高度）；diffusionTargets = 各扩散目标躯干中心；phase = 0..1；t = 流逝时间。</summary>
+        ///（贴地，本类内抬到镜组高度）；supportTo = 各支援光束的终点逻辑位（接力支援才给：它连着的那座塔；缺省 = 本塔出射点）；
+        /// diffusionTargets = 各扩散目标躯干中心；phase = 0..1；t = 流逝时间。</summary>
         public void DrawFire(Vector3 target, Vector3 targetFeet, IList<Vector3> supportFrom, int supportCount,
-            IList<Vector3> diffusionTargets, float phase, float t)
+            IList<Vector3> diffusionTargets, float phase, float t, IList<Vector3> supportTo = null)
         {
             Hide();
             var model = _rig.Model;
@@ -141,7 +142,8 @@ namespace SurvivalLog.ModShared
                     continue;
                 }
                 _pts.Clear();
-                _pts.AddRange(PrismFxGeo.Jitter(PrismFxGeo.Line(supportFrom[i] + lift, emit, 10), _rng, px));
+                var relay = supportTo != null && i < supportTo.Count && !float.IsNaN(supportTo[i].y);   // 接力：终点是它连着的那座塔
+                _pts.AddRange(PrismFxGeo.Jitter(PrismFxGeo.Line(supportFrom[i] + lift, relay ? supportTo[i] + lift : emit, 10), _rng, px));
                 TeslaFxGeo.Ribbon(mf.sharedMesh, _pts, camPos, supW, supW);
             }
 

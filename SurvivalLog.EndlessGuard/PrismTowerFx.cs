@@ -15,7 +15,7 @@ namespace SurvivalLog.EndlessGuard;
 /// </summary>
 internal sealed class PrismTowerFx : MonoBehaviour
 {
-    private const float DefaultRange = 9.0f;    // 配置行读不到时的兜底（=PrismTower.InjectTower 的 AttackRange）
+    private const float DefaultRange = 6.0f;    // 配置行读不到时的兜底（=PrismTower.InjectTower 的 AttackRange，单塔基础射程）
     private const float FireTime = 0.5f;
     private const float RigDegPerSec = 10f;
 
@@ -48,6 +48,7 @@ internal sealed class PrismTowerFx : MonoBehaviour
     private int _errCount;
     private readonly List<Vector3> _candPos = new();
     private readonly List<Vector3> _supportFrom = new();
+    private readonly List<Vector3> _supportTo = new();
     private readonly List<Vector3> _diffTargets = new();
     private Vector3 _target, _targetFeet;
     private int _supportCount;
@@ -107,7 +108,7 @@ internal sealed class PrismTowerFx : MonoBehaviour
                 }
                 else
                 {
-                    _painter.DrawFire(_target, _targetFeet, _supportFrom, _supportCount, _diffTargets, phase, _t);
+                    _painter.DrawFire(_target, _targetFeet, _supportFrom, _supportCount, _diffTargets, phase, _t, _supportTo);
                 }
             }
         }
@@ -128,6 +129,8 @@ internal sealed class PrismTowerFx : MonoBehaviour
             _supportCount = e.SupportCount;
             _supportFrom.Clear();
             _supportFrom.AddRange(e.SupporterOrigins);
+            _supportTo.Clear();
+            _supportTo.AddRange(e.SupporterTo);
             _diffTargets.Clear();
             _diffTargets.AddRange(e.DiffusionTargets);
             _stateT = 0f;

@@ -4,7 +4,7 @@ using SurvivalLog.ModShared;
 namespace SurvivalLog.EndlessGuard;
 
 /// <summary>光棱塔「99007」：四表内存注入 + 防线 Lv4 解锁登记（结构照抄磁暴线圈，数值按光棱塔定位：
-/// 全设备射程最远、间隔比线圈快、单发最高、合束由 PrismForward 每发实时判定）。
+/// 间隔比线圈快、单发最高、射程随支援数从 6 格涨到 12 格、合束由 PrismForward 每发实时判定）。
 /// 模型走 bundle prefab（PrismTowerModel 供应）。设备级通用处理（图标落盘、被咬规则、修理规则、模型契约）
 /// 由 ModDevices / DeviceModel / DeviceRepairRule 统一承担，本类只管自己的四行。</summary>
 internal static class PrismTower
@@ -94,7 +94,8 @@ internal static class PrismTower
         catch (Exception e) { EndlessGuardPlugin.Trace("[Prism] Inject: " + e.Message); }
     }
 
-    /// <summary>塔数值：光棱塔定位——全设备射程最远（9 格，作者 2026-12-02 由 7 调大；支援半径随之 = 射程）、间隔比线圈快、单发最高、单体；合束伤害由 PrismForward 每发临时写入。</summary>
+    /// <summary>塔数值：光棱塔定位——间隔比线圈快、单发最高、单体；射程是单塔基础值（6 格，每座支援塔 +0.75 格由 PrismForward 每发临时写入，
+    /// 作者 2026-12-03 定）；合束伤害同样由 PrismForward 每发临时写入。</summary>
     private static void InjectTower(Il2CppSystem.Collections.Generic.Dictionary<int, GameCore.HotUpdate.Config_TowerDevice> td)
     {
         if (!td.TryGetValue(Id, out var t) || t == null)
@@ -109,13 +110,13 @@ internal static class PrismTower
         t.ExclusiveCharacter = 0;
         t.Attack = BaseAttack;
         t.AttackInterval = 1.8f;
-        t.AttackRange = 9f;
+        t.AttackRange = 6f;
         t.BurstCount = 1;
         t.HitSlowRatio = 0f;
         t.HitSlowSeconds = 0f;
         t.CounterDamage = 0;
         t.SelfDamagePerBite = 0;
-        t.PowerCostPerHit = 30f;                     // 每次开火一笔；合束不额外扣
+        t.PowerCostPerHit = 40f;                     // 主塔每次开火一笔；支援塔另扣一半（PrismForward.SpendSupporters）
         t.MaxHitTargets = 1;
     }
 
@@ -137,7 +138,7 @@ internal static class PrismTower
         f.PawnPrice = 0;
         f.PurchaseRewardSetId = 0;
         f.InstallTime = 2400;
-        f.Des = "盟军光棱塔，向范围内目标发射直线光束。9 格内其他光棱塔自动支援合束，支援塔越多伤害越高。";
+        f.Des = "盟军光棱塔，向范围内目标发射直线光束。5 格内的其他光棱塔接力支援合束，支援越多伤害、射程、攻速越高。";
         f.Des_Local = f.Des;
         f.FurnitureType = 0;
         f.ShopPage = 0;
@@ -164,7 +165,7 @@ internal static class PrismTower
         f.IsElectrical = true;
         f.ElectricalType = 1;
         f.ColdRate = 0f;
-        f.PowerCost = 8;
+        f.PowerCost = 5;
         f.PowerMode = 0;
         f.HeatOutput = 0;
         f.ElectricalFurnitureID = 0;

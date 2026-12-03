@@ -18,6 +18,8 @@ internal sealed class PrismFireEvent
     internal readonly List<long> SupporterIds = new();
     /// <summary>各支援塔逻辑位（贴地）。</summary>
     internal readonly List<Vector3> SupporterOrigins = new();
+    /// <summary>各支援光束的终点逻辑位（贴地）：直连主塔的为 NaN（= 主塔出射点），接力的是它连着的那座塔。</summary>
+    internal readonly List<Vector3> SupporterTo = new();
     /// <summary>各扩散目标躯干中心。</summary>
     internal readonly List<Vector3> DiffusionTargets = new();
 
@@ -30,6 +32,7 @@ internal sealed class PrismFireEvent
         TotalDamage = 0;
         SupporterIds.Clear();
         SupporterOrigins.Clear();
+        SupporterTo.Clear();
         DiffusionTargets.Clear();
     }
 }

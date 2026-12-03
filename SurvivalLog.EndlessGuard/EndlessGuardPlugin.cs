@@ -73,7 +73,7 @@ public sealed class EndlessGuardPlugin : BasePlugin
         TeslaCoilEnabled = Config.Bind("Defense", "TeslaCoilEnabled", true, "注入新设备「磁暴线圈」：工作台配方（电线×9+集成电路×6+钢化玻璃×6）+ 防线 Lv4 解锁 + 四表数值行（ID 99006，模型走 assetbundle）。false=停止注入；已注入行为进程内存态，重启后干净。");
         CoilLinkEnabled = Config.Bind("Defense", "CoilLinkEnabled", true, "磁暴线圈联动增伤：在场每多一台磁暴线圈，全部线圈伤害一起提高（2 台 120%、3 台 150%、4 台 200%、5 台 300%，封顶 5 台；不看距离，在场即算）。悬停线圈可见当前联动档位。false=关闭，2 秒内伤害还原。");
         PrismTowerEnabled = Config.Bind("Defense", "PrismTowerEnabled", true, "注入新设备「光棱塔」：工作台配方（铁皮×3+木片+碎玻璃×4）+ 防线 Lv4 解锁 + 四表数值行（ID 99007，模型走 assetbundle）。false=停止注入；重启后干净。");
-        PrismForwardingEnabled = Config.Bind("Defense", "PrismForwardingEnabled", true, "光棱塔支援合束：射程（9 格）内其他光棱塔向开火塔射支援光束，每座 +150% 基础伤害（最多 8 座），支援塔锁定至主塔下一发（约 1.8 s）不开火；支援 ≥2 座时命中点 2 格内其他丧尸各受总伤害 40%。false=每发按单塔结算。");
+        PrismForwardingEnabled = Config.Bind("Defense", "PrismForwardingEnabled", true, "光棱塔支援网：5 格内的其他光棱塔接力支援开火塔（最多 8 座），每座支援塔让这一发伤害 +150% 基础、射程 +0.75 格（单塔 6 → 满配 12）、攻击间隔 -5%，支援 ≥2 座时命中点 2 格内其他丧尸受合束伤害的 30%+5%×支援数；支援塔支援一次扣主塔单发电费的一半、并重新走一遍攻击间隔。false=每发按单塔结算。");
 
         // 逐类挂载+异常隔离（2026-10-25 事故教训：PatchAll 整包挂载时单个补丁 IL 编译错会炸掉整个
         // Load()——Ticker/loaded 行全没执行，"补丁在跑轮询全无"的残废态。逐类隔离后坏一个不连坐）。
