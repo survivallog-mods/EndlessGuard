@@ -186,8 +186,8 @@ namespace SurvivalLog.ModShared
             _owned.Clear();
         }
 
-        /// <summary>at 处一个屏幕像素对应的世界尺寸（透视按距离，正交按 orthographicSize）。</summary>
-        private static float PixelSize(Vector3 at)
+        /// <summary>at 处一个屏幕像素对应的世界尺寸（透视按距离，正交按 orthographicSize）。internal：光棱塔台架复用。</summary>
+        internal static float PixelSize(Vector3 at)
         {
             var cam = ActiveCamera();
             if (cam == null) return 1f / 236f;             // 无相机：按实机标定的 4K 像素密度兜底

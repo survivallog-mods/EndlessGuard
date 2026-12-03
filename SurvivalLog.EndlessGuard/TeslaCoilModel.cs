@@ -249,7 +249,8 @@ internal static class TeslaCoilModel
         catch { return null; }
     }
 
-    private static Material FindLit()
+    /// <summary>场景内任一 URP Lit 材质作克隆模板（internal：光棱塔 PrismTowerModel 复用）。</summary>
+    internal static Material FindLit()
     {
         Material fallback = null;
         var rs = Object.FindObjectsOfType<Renderer>();

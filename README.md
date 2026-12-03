@@ -64,6 +64,8 @@
 | Defense.ShowLevel | true | 悬停防御设备名附等级与升级进度（名称 Lv.N · 升级 x/y，满级 Lv.N MAX）；false=还原官方悬停名 |
 | Defense.ArrowTowerEnabled | true | 注入新设备「箭塔」（工作台配方 + 防线 Lv4 解锁 + 数值表）；false=停止注入（本局已注入的保留，重启后完全干净） |
 | Defense.CoilLinkEnabled | true | 磁暴线圈联动增伤：在场线圈 2 台 120%、3 台 150%、4 台 200%、5 台 300%（封顶 5 台，不看距离）；悬停线圈显示当前联动档位。false=关闭，2 秒内伤害还原 |
+| Defense.PrismTowerEnabled | true | 注入新设备「光棱塔」（工作台配方铁皮×3+木片+碎玻璃×4 + 防线 Lv4 解锁 + 数值表，模型走 assetbundle）；false=停止注入，重启后干净 |
+| Defense.PrismForwardingEnabled | true | 光棱塔支援网：5 格内的其他光棱塔接力支援开火塔（最多 8 座），每座支援塔 +150% 伤害、射程 +0.75 格（单塔 6 → 满配 12）、攻击间隔 -5%，支援 ≥2 座时命中点 2 格内扩散 30%+5%×支援数；支援塔支援一次扣半份电费并重新走攻击间隔；false=每发按单塔结算 |
 
 > 旧版本说明：`Fall.StripPendingFallTags`（剥倒计时 tag 改为无条件执行）与 `Plans.RichnessStep`（物资份数完全按官方"探索物资"难度档）两个键已于 2026-10-25 撤除，cfg 文件里残留的旧键 BepInEx 自动忽略，无需手清。
 
@@ -90,3 +92,4 @@ Config file: `BepInEx\config\com.local.survivallog.endlessguard.cfg`. Key knobs:
 
 **Credits**
 By Night (Douyin 166660371). Free for personal use. Do NOT re-upload or redistribute anywhere without permission.
+3D models "Red Alert 2 - Soviet Tesla coil" and "Red Alert 2 - Allied Prism tower" by Ska-Ara (https://sketchfab.com/ska-ara), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).

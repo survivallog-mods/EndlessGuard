@@ -31,5 +31,8 @@
 - 已购规划是存档数据：卸载本 mod 后已买的不消失，但新增条目和柜子上货效果随之停止
 - 补授用 `GrantPlanId`/`GrantPlanIds` 配置仅面向异常丢卡恢复，平时留 0/空即可
 
+## 署名
+磁暴线圈、光棱塔 3D 模型作者 Ska-Ara（https://sketchfab.com/ska-ara），遵循 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。
+
 ## 卸载
 删除 dll 即可。存档里的持有记录是游戏自己的数据，不受影响。
