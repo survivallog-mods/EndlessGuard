@@ -95,7 +95,7 @@ internal static class ArrowTower
     internal static void OnStep()
     {
         if (!EnsureTables()) return;          // 表未就绪/本轮注入后仍未全绿（如 Lv4 行漂移）→ 下轮再试
-        ArrowTowerFx.EnsureStarted();         // 表稳态懒建动画/弹道 ticker（门=ArrowTowerEnabled，裁决见 ArrowTowerFx 类头；T8）
+        ArrowTowerFx.EnsureStarted();         // 表稳态懒建动画/弹道 ticker（见 ArrowTowerFx 类头；T8）
         HealModellessDevices();               // fixwave5 F2：无模型设备官方创作者重建（防双建门内）
     }
 
@@ -104,12 +104,11 @@ internal static class ArrowTower
     /// 与 OnStep 共用 EnsureTables 同一条幂等路径（先到者赢，后到者空转一轮即出）。</summary>
     internal static bool TryInjectFast() => EnsureTables();
 
-    /// <summary>表注入共享核：门（功能开关/Cm 就绪/五 dict 装载）→ 哨兵复查 → 全绿直返（顺带 Arm，
+    /// <summary>表注入共享核：门（Cm 就绪/五 dict 装载）→ 哨兵复查 → 全绿直返（顺带 Arm，
     /// 模板仍等首次 supply 才懒建）→ 不全绿则 Inject（行级幂等）后复核。返回 false=本轮尚未稳态
     ///（装表中/Lv4 行漂移等），调用方下轮再试。fast ticker 退役与 OnStep 稳态判定同源于此。</summary>
     private static bool EnsureTables()
     {
-        if (EndlessGuardPlugin.ArrowTowerEnabled != null && !EndlessGuardPlugin.ArrowTowerEnabled.Value) return false;   // 关=不注入（已注入行为进程内存态，本局保留，重启干净）
         var cm = BagTable.Cm();
         if (cm == null) return false;
 

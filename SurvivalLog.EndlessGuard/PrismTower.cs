@@ -35,7 +35,6 @@ internal static class PrismTower
 
     private static bool EnsureTables()
     {
-        if (EndlessGuardPlugin.PrismTowerEnabled != null && !EndlessGuardPlugin.PrismTowerEnabled.Value) return false;
         var cm = BagTable.Cm();
         if (cm == null) return false;
 

@@ -38,7 +38,6 @@ internal static class PrismTowerModel
     {
         if (!_armed) return null;
         if (EndlessGuardPlugin.Enabled != null && !EndlessGuardPlugin.Enabled.Value) return null;
-        if (EndlessGuardPlugin.PrismTowerEnabled != null && !EndlessGuardPlugin.PrismTowerEnabled.Value) return null;
         try
         {
             EnsureLoaded();

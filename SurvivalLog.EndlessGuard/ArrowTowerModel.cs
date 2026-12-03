@@ -264,7 +264,6 @@ internal static class ArrowTowerModel
             if (_missTraced || result != null || string.IsNullOrEmpty(path)) return;
             if (path.IndexOf(ArrowTower.ResName, StringComparison.Ordinal) < 0) return;
             if (EndlessGuardPlugin.Enabled != null && !EndlessGuardPlugin.Enabled.Value) return;
-            if (EndlessGuardPlugin.ArrowTowerEnabled != null && !EndlessGuardPlugin.ArrowTowerEnabled.Value) return;
             _missTraced = true;
             EndlessGuardPlugin.Trace("[Tower] supply miss unanswered: " + path
                                      + " armed=" + _armed + " built=" + _built
@@ -298,8 +297,6 @@ internal static class ArrowTowerModel
             }
             if (path.IndexOf(ArrowTower.ResName, StringComparison.Ordinal) < 0) return fallback;
             if (EndlessGuardPlugin.Enabled != null && !EndlessGuardPlugin.Enabled.Value) return fallback;
-            if (EndlessGuardPlugin.ArrowTowerEnabled != null && !EndlessGuardPlugin.ArrowTowerEnabled.Value)
-                return fallback;
             if (!_built)
             {
                 if (_armed) EnsureRegistered();       // F2 懒建：首次 miss 才拼模板（材质同刻在场景内定级）

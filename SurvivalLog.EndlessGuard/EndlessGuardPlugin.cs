@@ -26,7 +26,6 @@ public sealed class EndlessGuardPlugin : BasePlugin
     internal static ConfigEntry<string> GrantPlanIds;
     internal static ConfigEntry<bool> ShowLevel;
     internal static ConfigEntry<bool> ResetLevels;
-    internal static ConfigEntry<bool> ArrowTowerEnabled;
     internal static ConfigEntry<bool> XPEnabled;
     internal static ConfigEntry<float> XPMultiplier;
     internal static ConfigEntry<float> XPThresholdScale;
@@ -40,9 +39,6 @@ public sealed class EndlessGuardPlugin : BasePlugin
     internal static ConfigEntry<float> SandbagHpStepRatio;
     internal static ConfigEntry<float> SandbagDefFactor;
     internal static ConfigEntry<float> TowerRangeStep;
-    internal static ConfigEntry<bool> TeslaCoilEnabled;
-    internal static ConfigEntry<bool> PrismTowerEnabled;
-    internal static ConfigEntry<bool> PrismForwardingEnabled;
 
     public override void Load()
     {
@@ -55,7 +51,6 @@ public sealed class EndlessGuardPlugin : BasePlugin
         GrantPlanIds = Config.Bind("Plans", "GrantPlanIds", "", "补授（多卡版）：逗号分隔的新规划卡 id 列表（如 31607,31633）。进档一次逐卡补入持有名单（不扣点），全部确认后自动清空。");
         ShowLevel = Config.Bind("Defense", "ShowLevel", true, "设备等级随名称显示（升级后名字自动带 Lv.N，如「机械电锯 Lv.3」，全 UI 原生）；此项另控制悬停设备时的 trace 进度行（EndlessGuard_trace.txt 的 [XP] hoverinfo，同设备 5 秒一条）。false=关进度行。");
         ResetLevels = Config.Bind("Defense", "ResetLevels", false, "卸载前还原模式：开启后进档一次，即把全部已升级防御设备还原官方原厂状态（配置行换回基础行+耐久按基础上限夹取+清空经验账本），然后可安全删除本 dll。不会自动复位——反复进出档确认干净后请手动关回 false（保持开启期间经验不累积）。");
-        ArrowTowerEnabled = Config.Bind("Defense", "ArrowTowerEnabled", true, "注入新设备「箭塔」：工作台配方（木片×2+铁皮+碎玻璃）+ 防线 Lv4 解锁 + 四表数值行（ID 99005）。false=停止注入；已注入行为进程内存态，本局保留，重启后完全干净。");
         XPEnabled = Config.Bind("Defense", "XPEnabled", true, "设备经验升级总开关：false=经验系统整体停用（经验入账/升级换行/巡检补写/悬停进度行全部停；已升级设备保留当前等级行，重启读档原样回来）。");
         XPMultiplier = Config.Bind("Defense", "XPMultiplier", 1.0f, "经验获取倍率：开火/承伤/击杀/反伤入账全部乘这个数（2=升级速度翻倍，0.5=减半）。");
         XPThresholdScale = Config.Bind("Defense", "XPThresholdScale", 1.0f, "升级阈值整体缩放（>1=更难升级，0.5=阈值减半；基线 1200/3600/8400/16800）。只影响今后的经验判定，已到手的等级不回退。");
@@ -69,9 +64,6 @@ public sealed class EndlessGuardPlugin : BasePlugin
         SandbagHpStepRatio = Config.Bind("Defense", "SandbagHpStepRatio", 0.25f, "沙包每级耐久上限 +基础值×此比例（血牛定位，比武器类厚；改后立即重写等级行，设备面板于下次读档/重放时吸收新值）。");
         SandbagDefFactor = Config.Bind("Defense", "SandbagDefFactor", 0.88f, "沙包每级受伤×此系数（0.88=每级减伤 12%，比武器类更能扛；改后立即重写等级行，设备面板于下次读档/重放时吸收新值）。");
         TowerRangeStep = Config.Bind("Defense", "TowerRangeStep", 0.55f, "箭塔射程每级 +此格数（基础射程 3 格，Lv5=3+4×0.55=5.2 格全场大半纵深；改后立即重写等级行，设备面板于下次读档/重放时吸收新值）。");
-        TeslaCoilEnabled = Config.Bind("Defense", "TeslaCoilEnabled", true, "注入新设备「磁暴线圈」：工作台配方（电线×9+集成电路×6+钢化玻璃×6）+ 防线 Lv4 解锁 + 四表数值行（ID 99006，模型走 assetbundle）。false=停止注入；已注入行为进程内存态，重启后干净。");
-        PrismTowerEnabled = Config.Bind("Defense", "PrismTowerEnabled", true, "注入新设备「光棱塔」：工作台配方（铁皮×3+木片+碎玻璃×4）+ 防线 Lv4 解锁 + 四表数值行（ID 99007，模型走 assetbundle）。false=停止注入；重启后干净。");
-        PrismForwardingEnabled = Config.Bind("Defense", "PrismForwardingEnabled", true, "光棱塔支援网：5 格内的其他光棱塔接力支援开火塔（最多 8 座），每座支援塔让这一发伤害 +150% 基础、射程 +0.75 格（单塔 6 → 满配 12）、攻击间隔 -5%，支援 ≥2 座时命中点 2 格内其他丧尸受合束伤害的 30%+5%×支援数；支援塔支援一次扣主塔单发电费的一半、并重新走一遍攻击间隔。false=每发按单塔结算。");
 
         // 逐类挂载+异常隔离（2026-10-25 事故教训：PatchAll 整包挂载时单个补丁 IL 编译错会炸掉整个
         // Load()——Ticker/loaded 行全没执行，"补丁在跑轮询全无"的残废态。逐类隔离后坏一个不连坐）。
@@ -99,9 +91,7 @@ public sealed class EndlessGuardPlugin : BasePlugin
 
 
         Trace("loaded：cfg=" + Enabled.Value + "," + PreventNewFalls.Value + "," + RestoreFallenPoints.Value + "," + ExtendScavengePlans.Value
-            + "；xp=" + (XPEnabled != null && XPEnabled.Value) + ",tower=" + (ArrowTowerEnabled != null && ArrowTowerEnabled.Value)
-            + ",coil=" + (TeslaCoilEnabled != null && TeslaCoilEnabled.Value)
-            + ",prism=" + (PrismTowerEnabled != null && PrismTowerEnabled.Value) + ",fwd=" + (PrismForwardingEnabled != null && PrismForwardingEnabled.Value));
+            + "；xp=" + (XPEnabled != null && XPEnabled.Value));
         Log.LogInfo("[EndlessGuard] 囤鼠桃园 loaded（拦沦陷/恢复/剥tag/规划扩展）");
         DeviceHoverContent.Register(CoilLink.HoverBuffs);
         SurvivalLog.ModShared.WelcomeTip.Install(Log);
@@ -152,8 +142,7 @@ internal sealed class GuardTicker : MonoBehaviour
 ///（SetActive(false) + 一条 `[Tower] fast-inject armed→retired`），此后零开销常驻；2s 主 ticker 的
 /// 哨兵重放职责不受影响。形态照抄 GuardTicker 已实证模式（RegisterTypeInIl2Cpp + 独立 GameObject
 /// ——退役 SetActive(false) 不连坐主 ticker——+ DontDestroyOnLoad + AddComponent；public Update +
-/// IntPtr 双构造器，interop 注入类引擎回调只桥接 public 生命周期方法）。门=Enabled 主开关 +
-/// Defense.ArrowTowerEnabled（功能关=静默退役，不空转）。</summary>
+/// IntPtr 双构造器，interop 注入类引擎回调只桥接 public 生命周期方法）。门=Enabled 主开关。</summary>
 internal sealed class FastInjectTicker : MonoBehaviour
 {
     private float _acc;
@@ -169,11 +158,6 @@ internal sealed class FastInjectTicker : MonoBehaviour
         if (EndlessGuardPlugin.Enabled != null && !EndlessGuardPlugin.Enabled.Value) return;
         try
         {
-            if (EndlessGuardPlugin.ArrowTowerEnabled != null && !EndlessGuardPlugin.ArrowTowerEnabled.Value)
-            {
-                Retire(trace: false);   // 功能关=快注入永不成功，静默退役（不占 0.25s 空转；主 ticker 照管其余功能）
-                return;
-            }
             if (ArrowTower.TryInjectFast()) Retire(trace: true);
             try { TeslaCoil.TryInjectFast(); } catch (Exception e) { EndlessGuardPlugin.Trace("[Coil] fast-inject: " + e.Message); }
             try { PrismTower.TryInjectFast(); } catch (Exception e) { EndlessGuardPlugin.Trace("[Prism] fast-inject: " + e.Message); }

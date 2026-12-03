@@ -76,7 +76,6 @@ internal static class PrismForward
                 if (DeviceXpMath.BaseCfgOf(furniture.AgentConfigId) != PrismTower.Id) return true;   // 非光棱塔：一次比较即出
                 if (_pending) return true;                        // 上一发的还原未落地（或嵌套调用）：不动组件，留给它的 finalizer
                 if (!GateOn()) return true;
-                var fwd = EndlessGuardPlugin.PrismForwardingEnabled == null || EndlessGuardPlugin.PrismForwardingEnabled.Value;
 
                 Ev.Reset();
                 Ev.MainId = furniture.InstanceId;
@@ -84,25 +83,17 @@ internal static class PrismForward
                 _baseAttack = device.Attack;
                 _baseRangeSqr = device.AttackRangeSqr;
                 _supportCost = 0f;
-                var n = 0;
-                if (fwd)
+                PickSupport(furniture);
+                var n = Links.Count;
+                _rangeNow = PrismForwardMath.Range(n);
+                if (n > 0 && _mainPos.HasValue && !HasTarget(_mainPos.Value, _rangeNow * _rangeNow))
                 {
-                    PickSupport(furniture);
-                    n = Links.Count;
-                    _rangeNow = PrismForwardMath.Range(n);
-                    if (n > 0 && _mainPos.HasValue && !HasTarget(_mainPos.Value, _rangeNow * _rangeNow))
-                    {
-                        TraceLimited(ref _idleTraced, 6, "[Prism] idle id=" + Ev.MainId + " N=" + n + " rng=" + _rangeNow.ToString("0.##"));
-                        return false;                           // 射程内没丧尸：不当主塔、不拉支援、不动计时器
-                    }
-                    Ev.TotalDamage = PrismForwardMath.BoostedAttack(_baseAttack, n);
-                    FillSupporters();
-                    if (n > 0) SpendSupporters(device, PrismForwardMath.IntervalCut(n));
+                    TraceLimited(ref _idleTraced, 6, "[Prism] idle id=" + Ev.MainId + " N=" + n + " rng=" + _rangeNow.ToString("0.##"));
+                    return false;                               // 射程内没丧尸：不当主塔、不拉支援、不动计时器
                 }
-                else
-                {
-                    Ev.TotalDamage = device.Attack;              // 开关关：不选网、不扣电、不缩冷却，但事件照发（主光束特效仍要显示）
-                }
+                Ev.TotalDamage = PrismForwardMath.BoostedAttack(_baseAttack, n);
+                FillSupporters();
+                if (n > 0) SpendSupporters(device, PrismForwardMath.IntervalCut(n));
                 _pending = true;
                 _hitId = 0;
                 _capturing = true;                                // 原方法执行期间：PrismHitCapturePatch 记主目标
@@ -413,10 +404,8 @@ internal static class PrismForward
         catch (Exception e) { WarnOnce("[Prism] notify: " + e.Message); return false; }
     }
 
-    /// <summary>总开关 + 光棱塔开关的门（未初始化=放行）。</summary>
-    private static bool GateOn() =>
-        (EndlessGuardPlugin.Enabled == null || EndlessGuardPlugin.Enabled.Value)
-        && (EndlessGuardPlugin.PrismTowerEnabled == null || EndlessGuardPlugin.PrismTowerEnabled.Value);
+    /// <summary>总开关的门（未初始化=放行）。</summary>
+    private static bool GateOn() => EndlessGuardPlugin.Enabled == null || EndlessGuardPlugin.Enabled.Value;
 
     /// <summary>限次 trace（前 max 条）。</summary>
     private static void TraceLimited(ref int counter, int max, string line)

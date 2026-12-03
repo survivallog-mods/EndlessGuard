@@ -37,7 +37,6 @@ internal static class TeslaCoilModel
     {
         if (!_armed) return null;
         if (EndlessGuardPlugin.Enabled != null && !EndlessGuardPlugin.Enabled.Value) return null;
-        if (EndlessGuardPlugin.TeslaCoilEnabled != null && !EndlessGuardPlugin.TeslaCoilEnabled.Value) return null;
         try
         {
             EnsureLoaded();

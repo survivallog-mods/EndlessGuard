@@ -174,7 +174,7 @@ internal static class DeviceXpRuntime
             if (!XpOn())
             {
                 // Defense.XPEnabled=false：XP 侧（脏账落盘/巡检补写）全停（账本冻结不改写）；
-                // 但箭塔 FX 注册表喂养照走——FX 属塔本体（门=Defense.ArrowTowerEnabled，T8 裁决），
+                // 但箭塔 FX 注册表喂养照走——FX 属塔本体（不设开关，T8 裁决），
                 // DeviceFired 开火路径同样在喂养，此处只补「从未开过火的塔」的待机动画入口。
                 foreach (var f in DevicesInPlay())
                 {
@@ -945,7 +945,7 @@ internal static class DeviceXpRuntime
                         EndlessGuardPlugin.Trace("[Coil] 开火 受击=" + CoilHitIds.Count + " 单笔耗电=" + CoilCost.ToString("0.##"));
                 }
 
-                if (!XpOn()) return;   // XP 关=只发事件不记账（DeviceFired 已发，塔 FX 照常——FX 属塔本体，归 Defense.ArrowTowerEnabled 管）
+                if (!XpOn()) return;   // XP 关=只发事件不记账（DeviceFired 已发，塔 FX 照常——FX 属塔本体）
 
                 var atk = device != null ? device.Attack : 0;
                 int xp = DeviceXpMath.AwardForFire(atk, count, XpMultiplier);

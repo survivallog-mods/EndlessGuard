@@ -43,7 +43,7 @@ namespace SurvivalLog.EndlessGuard;
 /// 在 0.5s 重试轮检出并重锚，非 State01 期 Head=null → 逐塔动画静默空转。未解析/模型未生成期同 0.5s
 /// 重试；官方兜底盒（无状态组）天然空转不报错。
 ///
-/// cfg 门（裁决）：整组件创建只挂 Defense.ArrowTowerEnabled——FX 属塔本体；懒建点=ArrowTower.OnStep
+/// 不设开关：FX 属塔本体，装上即生效；懒建点=ArrowTower.OnStep
 /// （表注入稳态，2s 节奏，模板/材质三级降级链此时已就绪；比 EndlessGuardPlugin.Load 干净：Load 期
 /// 模板未建、cfg 未稳，且不动基座插件文件）。总开关（Enabled）关时模型 Supply 拒供→无塔可动，天然静默。
 /// 逐帧全程 try/catch + Trace 节流（同文只发一次，FireDevicePatch.WarnOnce 同款）；OnDestroy 退订
@@ -71,12 +71,11 @@ internal sealed class ArrowTowerFx : MonoBehaviour
     public ArrowTowerFx(IntPtr p) : base(p) { }
     public ArrowTowerFx() { }
 
-    /// <summary>懒建入口（裁决见类头 cfg 门）：ArrowTower.OnStep 表稳态每 2s 调；已建则只补订阅。</summary>
+    /// <summary>懒建入口（见类头）：ArrowTower.OnStep 表稳态每 2s 调；已建则只补订阅。</summary>
     internal static void EnsureStarted()
     {
         try
         {
-            if (EndlessGuardPlugin.ArrowTowerEnabled != null && !EndlessGuardPlugin.ArrowTowerEnabled.Value) return;
             if (_instance != null) { EnsureSubscribed(); return; }   // Unity == 重载：销毁后为 null → 走重建
             if (!ClassInjector.IsTypeRegisteredInIl2Cpp<ArrowTowerFx>())   // EndlessGuardPlugin 同款幂等注册
                 ClassInjector.RegisterTypeInIl2Cpp<ArrowTowerFx>();
@@ -96,18 +95,13 @@ internal sealed class ArrowTowerFx : MonoBehaviour
         _subscribed = true;
     }
 
-    /// <summary>每帧入口：cfg 关=清箭停画（注册表保留，重开即续）；否则排水脉冲队列→逐塔动画→箭矢追踪。
+    /// <summary>每帧入口：排水脉冲队列→逐塔动画→箭矢追踪。
     /// fixwave3 W3A：先喂一次性取证 dump（TowerModelDiag，完成态零开销）。</summary>
     public void Update()
     {
         try
         {
             TowerModelDiag.Update(Time.deltaTime);
-            if (EndlessGuardPlugin.ArrowTowerEnabled != null && !EndlessGuardPlugin.ArrowTowerEnabled.Value)
-            {
-                DespawnAllArrows();
-                return;
-            }
 
             var dt = Time.deltaTime;
             var now = Time.time;
@@ -273,11 +267,6 @@ internal sealed class ArrowTowerFx : MonoBehaviour
         try { if (a.Tr != null) Object.Destroy(a.Tr.gameObject); }
         catch (Exception e) { TraceOnce("[TowerFx] killArrow: " + e.Message); }
         Arrows.RemoveAt(i);
-    }
-
-    private static void DespawnAllArrows()
-    {
-        for (int i = Arrows.Count - 1; i >= 0; i--) KillArrow(i);
     }
 
     // ══════════════════════════ 事件与注册表 ═══════════════════════════

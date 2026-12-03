@@ -34,7 +34,6 @@ internal static class TeslaCoil
 
     private static bool EnsureTables()
     {
-        if (EndlessGuardPlugin.TeslaCoilEnabled != null && !EndlessGuardPlugin.TeslaCoilEnabled.Value) return false;
         var cm = BagTable.Cm();
         if (cm == null) return false;
 
