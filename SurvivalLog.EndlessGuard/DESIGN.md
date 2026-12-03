@@ -155,6 +155,8 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 
 ### 2.9 功能 7：磁暴线圈联动增伤 + 悬停弹窗扩展（2026-11-29 实现，Task 1-4）
 
+现行设计方案汇总（线圈与光棱塔对照）：`docs/superpowers/specs/2026-12-03-defense-towers-design.md`。
+
 规则【作者决议】（spec §2）：在场磁暴线圈（99006）有几台就算几台——不看距离、楼层；封顶 5 台，全部线圈共用同一档位；只有 1 台时没有 buff，拆到只剩 1 台 buff 消失。"在场"判定【实现裁定】：当前世界里已安装且未销毁的线圈家具——断电、损坏待修、已落地未完工但还立着的照算（"存在就算"），未拆封的包裹（物品不是家具）与已销毁的不算（九步清单未覆盖这些状态，交付时另列三条显式检查）。档位数值写死在代码里（`CoilLinkMath.Multipliers`），不进 cfg：
 
 | 在场台数 N | 1 | 2 | 3 | 4 | 5（及以上） |
@@ -197,9 +199,9 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 
 **修理规则覆盖（`DeviceRepairRule`，2026-11-29 作者实机反馈：线圈与升级过的沙包点「修理」耐久不涨）**：官方修塔先算材料，算不出来直接返回、不修不提示——`AE_RepairTowerDevice.Run`（0x31B1360）→ `TowerRepairMaterial.BuildCost`（0x29125F0）为空即返回 false。两条算料路都按设备配置 ID 查官方表：启用修理零件（GlobalSetting「TowerDeviceRepairPartItemId」.Params1 > 0）时 `GetUnits`（0x2913890）查「TowerDeviceRepairHpPerUnit」.Params3（「id:每件回耐久;…」），表 miss 按 0 件；未启用时 `ConfigManager.FindTowerDeviceRecipe`（0x2FE9200，唯一调用方即官方修理算料）按「产物→设备」查配方，派生等级行无对应产物必 miss。本 mod 注入的行（箭塔 99005、线圈 99006、派生等级行 99112..99155）全没登记——与咬伤规则（§2.7 fixwave6B）同一类问题。修法同套路：① GuardTicker 每 2 秒把本 mod 设备与派生行 id 幂等追加进 HpPerUnit 表（派生行照抄基础设备的值；箭塔/线圈取电锯 36004 的值——作者定；官方静态缓存检测原串变化后自动重析）；② `FindTowerDeviceRecipe` postfix：派生行查不到时返回基础设备的配方。与经验开关无关（可修理性不归 XP 门）。启动打一条 `[Repair] rule partItemId=… hpPerUnit="…" costRatio="…"` 取证，登记后打 `[Repair] hpPerUnit +N 条`。
 
-### 2.10 功能 8：新防御设备「光棱塔」+ 支援合束 + 扩散（2026-12-01 实现）
+### 2.10 功能 8：新防御设备「光棱塔」+ 接力支援网 + 扩散（2026-12-01 实现，2026-12-03 重做）
 
-Spec：`docs/superpowers/specs/2026-12-01-prism-tower-design.md`（含原版机制证据与 6 张示意图）。设备 99007（ResName `P_PrismTower`，防线 Lv4，配方铁皮×3+木片+碎玻璃×4）。
+Spec：`docs/superpowers/specs/2026-12-01-prism-tower-design.md`（含原版机制证据与 6 张示意图）；现行设计方案汇总（与磁暴线圈对照）：`docs/superpowers/specs/2026-12-03-defense-towers-design.md`。设备 99007（ResName `P_PrismTower`，防线 Lv4，配方铁皮×3+木片+碎玻璃×4）。
 
 **数值与模型**：攻 40 / 间隔 1.8 s / 射程 6（单塔基础值；每座支援塔 +0.75 格、满配 12，`PrismForward` 每发临时写入）/ 单体 / HP 150 / 待机耗电 5 / 每发 40（支援塔每次支援另扣 20）/ 全部僵尸可咬。模型走 AssetBundle（Ska-Ara《Red Alert 2 - Allied Prism tower》，CC BY 4.0，三处 README 署名；bundle `endlessguard_prism` 5.1 MB，入库同线圈）：总高归一 4.2 m、安装缩放 0.50（世界高 2.1 m，底座直径 0.96 m 恰在一格内）。prefab 五节点 `Body / HeadLower / PillarGlass / MirrorRig(MirrorFrame, MirrorGlass)`——打包时（`PrismTowerBundle.Build`）按 y 切分：1002 在 2.9、1003 在 2.5，面数断言 288/132；镜组绕 Y 10°/s 旋转，螺栓环 / 标志环 / 玻璃柱静止。实证坑：Unity 的 Collada 导入把**第一个 instance_geometry 的网格挂在导入根自身上**（带 unit / up-axis 缩放旋转），导入根不能当容器销毁；dae 原始坐标的横向缩放只有纵向的 66%，底座尺寸要按导入后的包围盒量（DumpParts：Body r 0.962、MirrorFrame 2.899~4.200、MirrorGlass 3.327~4.143）。
 
