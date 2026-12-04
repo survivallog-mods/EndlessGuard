@@ -17,21 +17,9 @@
   <ItemGroup>
     <Compile Include="../ModShared/BagTableRw.cs" />
     <Compile Include="../ModShared/WelcomeTip.cs" />
-    <Compile Include="../ModShared/TeslaFxCoilArcs.cs" />
-    <Compile Include="../ModShared/TeslaFxGeo.cs" />
-    <Compile Include="../ModShared/TeslaFxRig.cs" />
-    <Compile Include="../ModShared/TeslaFxMeshes.cs" />
-    <Compile Include="../ModShared/TeslaFxPainter.cs" />
-    <Compile Include="../ModShared/PrismFxGeo.cs" />
-    <Compile Include="../ModShared/PrismFxRig.cs" />
-    <Compile Include="../ModShared/PrismFxPainter.cs" />
     <Compile Include="../DefenseShared/*.cs" Exclude="../DefenseShared/*.Tests.cs" />
     <EmbeddedResource Include="scavenge_plans.json" />
     <EmbeddedResource Include="Resources\eg_arrow_tower.png" />
-    <EmbeddedResource Include="Resources\eg_tesla_coil.png" />
-    <EmbeddedResource Include="Resources\eg_prism_tower.png" />
-    <EmbeddedResource Include="Resources\eg_buff_coil_link.png" />
-    <EmbeddedResource Include="..\_tools\EGAssets\BundleOutput\endlessguard_tesla" LogicalName="SurvivalLog.EndlessGuard.Resources.endlessguard_tesla" />
   </ItemGroup>
 
   <!-- 单测工程（Task 1 device-xp）：链接 DeviceXpMath.cs 源文件编译，internal 经此可见 -->
