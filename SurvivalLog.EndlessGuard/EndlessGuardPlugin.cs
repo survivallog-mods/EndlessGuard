@@ -49,9 +49,6 @@ public sealed class EndlessGuardPlugin : BasePlugin
         ModDevices.Register(ArrowTower.Def);
         ModDevices.BaseCfgOf = DeviceXpMath.BaseCfgOf;
         ModDevices.ExtraDevices = DeviceXpMath.IsTrackedDevice;
-        // 临时：随线圈 / 光棱塔代码在下一任务删除
-        ModDevices.Register(TeslaCoil.Def);
-        ModDevices.Register(PrismTower.Def);
         Enabled = Config.Bind("General", "Enabled", true, "总开关：false=全部功能还原官方（本局已生效的改动保留，重启后完全干净）。");
         PreventNewFalls = Config.Bind("Fall", "PreventNewFalls", true, "拦截全部新沦陷（三模式通吃）。");
         RestoreFallenPoints = Config.Bind("Fall", "RestoreFallenPoints", true, "读档后恢复已沦陷的交易点/探险图（营地按剧情链状态区分；恢复例程幂等）。");
@@ -102,7 +99,6 @@ public sealed class EndlessGuardPlugin : BasePlugin
         Trace("loaded：cfg=" + Enabled.Value + "," + PreventNewFalls.Value + "," + RestoreFallenPoints.Value + "," + ExtendScavengePlans.Value
             + "；xp=" + (XPEnabled != null && XPEnabled.Value));
         Log.LogInfo("[EndlessGuard] 囤鼠桃园 loaded（拦沦陷/恢复/剥tag/规划扩展）");
-        DeviceHoverContent.Register(CoilLink.HoverBuffs);
         SurvivalLog.ModShared.WelcomeTip.Install(Log);
     }
 
@@ -137,9 +133,6 @@ internal sealed class GuardTicker : MonoBehaviour
         try { ScavengePlans.OnConfigStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker ScavengePlans: " + e.Message); }
         try { DeviceXpRuntime.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker DeviceXp: " + e.Message); }
         try { ArrowTower.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Tower: " + e.Message); }
-        try { TeslaCoil.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Coil: " + e.Message); }
-        try { CoilLink.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker CoilLink: " + e.Message); }   // 必须在 TeslaCoil.OnStep 之后：行注入先于档位写入
-        try { PrismTower.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Prism: " + e.Message); }
         try { DeviceRepairRule.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Repair: " + e.Message); }
         try { DeviceXpRepairRule.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker XpRepair: " + e.Message); }
     }
@@ -169,8 +162,6 @@ internal sealed class FastInjectTicker : MonoBehaviour
         try
         {
             if (ArrowTower.TryInjectFast()) Retire(trace: true);
-            try { TeslaCoil.TryInjectFast(); } catch (Exception e) { EndlessGuardPlugin.Trace("[Coil] fast-inject: " + e.Message); }
-            try { PrismTower.TryInjectFast(); } catch (Exception e) { EndlessGuardPlugin.Trace("[Prism] fast-inject: " + e.Message); }
         }
         catch (Exception e) { EndlessGuardPlugin.Trace("[Tower] fast-inject: " + e.Message); }
     }

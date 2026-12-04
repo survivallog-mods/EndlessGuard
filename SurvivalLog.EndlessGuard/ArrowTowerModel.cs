@@ -284,18 +284,6 @@ internal static class ArrowTowerModel
         try
         {
             if (fallback != null || path == null) return fallback;
-            if (path.IndexOf(TeslaCoil.ResName, StringComparison.Ordinal) >= 0)
-            {
-                var coil = TeslaCoilModel.Supply(path, root, worldStays, localPos, localEuler, localScale);
-                if (coil != null) return coil;
-                return fallback;
-            }
-            if (path.IndexOf(PrismTower.ResName, StringComparison.Ordinal) >= 0)
-            {
-                var prism = PrismTowerModel.Supply(path, root, worldStays, localPos, localEuler, localScale);
-                if (prism != null) return prism;
-                return fallback;
-            }
             if (path.IndexOf(ArrowTower.ResName, StringComparison.Ordinal) < 0) return fallback;
             if (EndlessGuardPlugin.Enabled != null && !EndlessGuardPlugin.Enabled.Value) return fallback;
             if (!_built)

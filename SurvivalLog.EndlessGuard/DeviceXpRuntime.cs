@@ -93,10 +93,6 @@ internal static class DeviceXpRuntime
     /// 注意：第三参=FireDevice 入参 aliveIds 的首元素——该入参是全场存活丧尸清单，不是本塔实际受击目标（实际目标在官方 FireDevice 内部按射程裁定）。</summary>
     public static event Action<long, Vector3, long> DeviceFired;
 
-    /// <summary>线圈开火事件（家具实例id、本次开火实际掉血的丧尸 id、其掉血瞬间的逻辑位置）：取自 Zombie.TakeHpDamage 的实际调用，
-    /// 与伤害同帧——射程/目标数/闪避全由官方 FireDevice 裁定，消费者不再自行按半径索敌。本次无一受击则不触发。</summary>
-    public static event Action<long, IReadOnlyList<long>, IReadOnlyList<Vector3>> CoilFired;
-
     // ===== 类别判定/成长参数（fixwave2 改 internal：ArrowTower 建派生行时消费同一套口径，杜绝两套算式）=====
     // spec §3.3/§4.1：武器 36002/36003/36004/99005 攻防成长，沙包 36001 只长血；箭塔 HP 步长与减伤系数
     // 不入 cfg（§3.5 未列），保持 spec §4.1 裁定值。
@@ -221,18 +217,15 @@ internal static class DeviceXpRuntime
     // [(Z<<32)|dev]=dmg + attackableDeviceIds.Add(dev)；GetDeviceBiteDamage 查表 miss=0 伤）。
     // 官方串只含 36001..36004：箭塔 99005（我方注入）与全部派生等级行 99112..99155 查表必 miss
     // ——playtest 症状：箭塔永满血（摆下即 0 伤免疫）、沙包升 Lv2 换派生行后从此不掉血经验也断流。
-    // 修复：把本 mod 设备（箭塔 99005、磁暴线圈 99006 及其派生行，清单见 ModDevices）追加进 Params3（官方解析器
+    // 修复：把本 mod 设备（箭塔 99005 及其派生行，清单见 ModDevices）追加进 Params3（官方解析器
     // 自收编，EnsureAttackRules 检测 raw 变化自动重析）；伤害值按官方参照（每僵尸取 36004→36003→36002→36001
     // 首个出现的值）× 各自减伤系数缩放，下限 1（官方解析丢弃 dmg≤0 的段=0 伤免疫，绝不允许减伤成长缩到 0）。
     // 幂等标记=串含全部本 mod 设备 id（官方 id 3600x 不可能误中）；设备/XP 功能开关均不管——行在场就要可被咬
     //（Enabled 总开关已在外层）。
     // 2026-11-29 复核（trace 反推 + 反汇编现行版）：官方串实为 2 条——爬行者 9109/重甲爬行者 9110 咬电锯 36004，每口 1 伤。
     // 设备分两类：阻挡型（AttackPriority>0：沙包/尖刺/电网）任何僵尸都能咬，表 miss 时按僵尸 AttackValue 兜底；
-    // 可穿行型（电锯/箭塔/线圈）只有表内点名的僵尸会咬、无兜底——故仅"参照值补表"=只有爬行者咬且每口 1 点。
-    // Def.BiteByAll=true 的设备（磁暴线圈）：对 Config_TowerZombieType 全部僵尸类型登记——类型清单每次启动从游戏表实读、不写死，
-    // 游戏更新新增僵尸类型时自动纳入；表值恒 1 仅作"可咬"标记（补丁失效也退化为每口 1 伤而非 0 伤）。实际咬伤时
-    // DeviceBiteDamagePatch 在 ApplyZombieBite 内把表值置 0，官方随即走自己的 AttackValue 兜底（与阻挡型同一条路）——
-    // 伤害计算与扣耐久全程在官方 TakeDamage，mod 不算伤害。登记每 2s 复核：官方中途重建配置表（切语言/重试）后自动重放。
+    // 可穿行型（电锯/箭塔）只有表内点名的僵尸会咬、无兜底——故仅"参照值补表"=只有爬行者咬且每口 1 点。
+    // 登记每 2s 复核：官方中途重建配置表（切语言/重试）后自动重放。
     private const string AttackRuleKey = "TowerZombieAttackDevice";
     private static bool _biteRuleDone;
     private static int _biteRuleInjects;
@@ -288,19 +281,11 @@ internal static class DeviceXpRuntime
             // 生成追加条目：每僵尸 id（有官方伤害参照者）——本 mod 各设备的基础行与派生行（伤害=官方参照 × 各自减伤系数，
             // 没进经验名单的设备只有基础行），再加官方四件套的派生行（各自系数）。设备清单在 ModDevices，新增设备自动覆盖。
             var adds = new List<string>();
-            foreach (var d in ModDevices.All)
-            {
-                if (!d.BiteByAll) continue;
-                var zombieTypes = TowerZombieTypeIds();
-                if (zombieTypes == null) return;   // 僵尸类型表装表中，下轮再试（不置 done）
-                foreach (var z in zombieTypes) adds.Add(z + ":" + d.Id + ":" + BiteByAllMarker);
-            }
             foreach (var z in perZ.Keys)
             {
                 if (!towerRef.TryGetValue(z, out var tRef)) continue;   // 该僵尸对四件套均无条目：无参照，不造数值
                 foreach (var d in ModDevices.All)
                 {
-                    if (d.BiteByAll) continue;   // 已按全部僵尸类型登记
                     adds.Add(z + ":" + d.Id + ":" + tRef);
                     for (var lv = 2; lv <= 5; lv++)
                     {
@@ -341,17 +326,6 @@ internal static class DeviceXpRuntime
             _biteRuleDone = true;   // 病态不重试刷屏；一次 trace 留痕
             EndlessGuardPlugin.Trace("[XP] biteRule: " + e.Message);
         }
-    }
-
-    private const int BiteByAllMarker = 1;
-
-    private static List<int> TowerZombieTypeIds()
-    {
-        var dict = SurvivalLog.ModShared.BagTable.Cm()?._Config_TowerZombieType_Dict;
-        if (dict == null || dict.Count == 0) return null;
-        var ids = new List<int>();
-        foreach (var pair in dict) ids.Add(pair.Key);
-        return ids.Count > 0 ? ids : null;
     }
 
     /// <summary>Defense.ResetLevels 还原模式（fixwave2 卸载安全网）：派生行随 dll 消失，留档设备的
@@ -784,7 +758,7 @@ internal static class DeviceXpRuntime
     [HarmonyPatch]
     internal static class TakeDamagePatch
     {
-        private sealed class Ctx { public Furniture Furn; public int BaseCfg; public int HpBefore; public bool Tracked; }
+        private sealed class Ctx { public Furniture Furn; public int BaseCfg; public int HpBefore; }
         private static Ctx _ctx;
 
         // 签名钉死（防重载/漂移静默 miss；mdump 实测 Void(Int32,Boolean,String,Boolean)）
@@ -801,9 +775,8 @@ internal static class DeviceXpRuntime
                 var furn = ResolveFurniture(__instance.ownerInstanceId);
                 if (furn == null) return;
                 var baseCfg = DeviceXpMath.BaseCfgOf(furn.AgentConfigId);
-                var tracked = DeviceXpMath.IsTrackedDevice(baseCfg);
-                if (!tracked && !ModDevices.BiteByAll(baseCfg)) return;   // 门/窗=不关注；BiteByAll 设备只留痕不入账
-                _ctx = new Ctx { Furn = furn, BaseCfg = baseCfg, HpBefore = __instance.CurrentDurability, Tracked = tracked };
+                if (!DeviceXpMath.IsTrackedDevice(baseCfg)) return;   // 门/窗=不关注
+                _ctx = new Ctx { Furn = furn, BaseCfg = baseCfg, HpBefore = __instance.CurrentDurability };
             }
             catch (Exception e) { EndlessGuardPlugin.Trace("[XP] TakeDamage prefix: " + e.Message); }
         }
@@ -817,24 +790,9 @@ internal static class DeviceXpRuntime
             {
                 var lost = ctx.HpBefore - __instance.CurrentDurability;
                 if (lost <= 0) return;   // 未破防/修理回血不倒扣经验
-                if (!ctx.Tracked) { TraceBiteByAllDamage(ctx, lost, __instance); return; }
                 Award(ctx.Furn, DeviceXpMath.AwardForTaken(lost, ctx.BaseCfg == SandbagCfgId ? SandbagXpRate : 1f));
             }
             catch (Exception e) { EndlessGuardPlugin.Trace("[XP] TakeDamage postfix: " + e.Message); }
-        }
-
-        private static DateTime _biteByAllTracedAt;
-
-        /// <summary>BiteByAll 设备（不在经验名单）承伤留痕：每 5 秒至多一条（同设备悬停进度行同款节流）。</summary>
-        private static void TraceBiteByAllDamage(Ctx ctx, int lost, FurnitureDurabilityComponent dura)
-        {
-            var now = DateTime.UtcNow;
-            if (_biteByAllTracedAt != default && (now - _biteByAllTracedAt).TotalSeconds < 5) return;
-            _biteByAllTracedAt = now;
-            var zombie = ApplyZombieBitePatch.BitingZombie;
-            EndlessGuardPlugin.Trace("[XP] cfg=" + ctx.BaseCfg + " cell=" + CellKeyOf(ctx.Furn) + " 承伤 dmg=" + lost
-                                     + " 僵尸=" + (zombie != null ? zombie.ZombieTypeId + "(攻" + zombie.AttackValue + ")" : "-")
-                                     + " 耐久=" + dura.CurrentDurability + "/" + dura.MaxDurability + "（不在经验名单，不入账）");
         }
     }
 
@@ -850,17 +808,6 @@ internal static class DeviceXpRuntime
         private static List<long> _ids;
         private static List<int> _hpBefore;
         private static int _count;
-
-        // 线圈开火窗口与实际受击快照（ZombieTakeHpDamagePatch 在窗口内逐次追加；后缀发 CoilFired 后关窗）
-        internal static bool CoilFire;
-        internal static readonly List<long> CoilHitIds = new();
-        internal static readonly List<Vector3> CoilHitPos = new();
-
-        // 线圈开火耗电=每次开火一笔（官方按每个命中目标各扣一次 PowerCostPerHit）：窗口内首次 ConsumeStoredPower 原样放行并记值，
-        // 其后同窗调用金额置 0（ConsumeStoredPowerPatch）；战斗面板统计 RecordFireConsumption 改记该单笔值（RecordFireConsumptionPatch）
-        internal static float CoilCost;
-        internal static bool CoilCostDone;
-        private static int _coilFireTraced;
 
         // 一次性告警（ScavengePlans._lastRegErr 同款：同文只打首条防刷屏，换文重发）
         private static string _lastListWarn;
@@ -884,13 +831,6 @@ internal static class DeviceXpRuntime
         private static void Prefix(Furniture furniture, TowerDeviceComponent device, Il2CppSystem.Collections.Generic.IReadOnlyList<long> aliveIds)
         {
             _ids = null; _hpBefore = null; _count = 0;
-            CoilFire = false;
-            try
-            {
-                CoilFire = furniture != null && DeviceXpMath.BaseCfgOf(furniture.AgentConfigId) == TeslaCoil.Id;
-                if (CoilFire) { CoilHitIds.Clear(); CoilHitPos.Clear(); CoilCost = 0f; CoilCostDone = false; }
-            }
-            catch { CoilFire = false; }
             try
             {
                 if (aliveIds == null) return;
@@ -926,8 +866,6 @@ internal static class DeviceXpRuntime
 
         private static void Postfix(Furniture furniture, TowerDeviceComponent device)
         {
-            var coilFire = CoilFire;
-            CoilFire = false;
             try
             {
                 if (furniture == null) return;
@@ -938,13 +876,6 @@ internal static class DeviceXpRuntime
                 long targetId = ids != null && ids.Count > 0 ? ids[0] : 0;
                 try { DeviceFired?.Invoke(furniture.InstanceId, MuzzleOf(furniture), targetId); }
                 catch (Exception e) { EndlessGuardPlugin.Trace("[XP] DeviceFired 消费者异常: " + e.Message); }
-                if (coilFire && CoilHitIds.Count > 0)
-                {
-                    try { CoilFired?.Invoke(furniture.InstanceId, CoilHitIds, CoilHitPos); }
-                    catch (Exception e) { EndlessGuardPlugin.Trace("[Coil] CoilFired 消费者异常: " + e.Message); }
-                    if (_coilFireTraced++ < 6)
-                        EndlessGuardPlugin.Trace("[Coil] 开火 受击=" + CoilHitIds.Count + " 单笔耗电=" + CoilCost.ToString("0.##"));
-                }
 
                 if (!XpOn()) return;   // XP 关=只发事件不记账（DeviceFired 已发，塔 FX 照常——FX 属塔本体）
 
@@ -968,71 +899,6 @@ internal static class DeviceXpRuntime
     }
 
     // =====================================================================
-    // 锚点 2b：Zombie.TakeHpDamage（线圈开火窗口内记录实际受击丧尸，见 CoilFired）
-    // =====================================================================
-
-    [HarmonyPatch]
-    internal static class ZombieTakeHpDamagePatch
-    {
-        private static MethodBase TargetMethod() =>
-            AccessTools.Method(typeof(Zombie), "TakeHpDamage", new[] { typeof(int) });
-
-        private static void Prefix(Zombie __instance)
-        {
-            if (!FireDevicePatch.CoilFire) return;   // 非线圈开火窗口（武器/陷阱等其他伤害源）：一次布尔比较即出
-            try
-            {
-                var id = __instance.InstanceId;
-                if (FireDevicePatch.CoilHitIds.Contains(id)) return;
-                var dict = __instance.agentComponentDictionary;
-                if (dict == null) return;
-                var tc = dict.TryGetValue(Il2CppInterop.Runtime.Il2CppType.From(typeof(TransformComponent)), out var raw)
-                    ? raw?.TryCast<TransformComponent>() : null;
-                if (tc == null) return;
-                FireDevicePatch.CoilHitIds.Add(id);
-                FireDevicePatch.CoilHitPos.Add(tc.Position);
-            }
-            catch { }
-        }
-    }
-
-    // =====================================================================
-    // 锚点 2c：PowerManager.ConsumeStoredPower / TowerDeviceComponent.RecordFireConsumption（线圈开火耗电=每次开火一笔，见 FireDevicePatch.CoilCost）
-    // =====================================================================
-
-    [HarmonyPatch]
-    internal static class ConsumeStoredPowerPatch
-    {
-        private static MethodBase TargetMethod() =>
-            AccessTools.Method(typeof(PowerManager), "ConsumeStoredPower", new[] { typeof(float) });
-
-        private static void Prefix(ref float amount)
-        {
-            if (!FireDevicePatch.CoilFire) return;   // 信号站等其他储电消耗：原样
-            try
-            {
-                if (FireDevicePatch.CoilCostDone) { amount = 0f; return; }   // 同一次开火的第 2~N 个目标：这笔电已扣
-                FireDevicePatch.CoilCostDone = true;
-                FireDevicePatch.CoilCost = amount;
-            }
-            catch { }
-        }
-    }
-
-    [HarmonyPatch]
-    internal static class RecordFireConsumptionPatch
-    {
-        private static MethodBase TargetMethod() =>
-            AccessTools.Method(typeof(TowerDeviceComponent), "RecordFireConsumption", new[] { typeof(float), typeof(float) });
-
-        private static void Prefix(ref float __1)
-        {
-            if (!FireDevicePatch.CoilFire) return;
-            try { __1 = FireDevicePatch.CoilCost; } catch { }   // 官方传「命中数×单价」，线圈改记单笔
-        }
-    }
-
-    // =====================================================================
     // 锚点 3：TowerCombatManager.ApplyZombieBite（咬击反伤经验：尖刺 36002 含派生行）
     // =====================================================================
 
@@ -1042,18 +908,11 @@ internal static class DeviceXpRuntime
     [HarmonyPatch]
     internal static class ApplyZombieBitePatch
     {
-        /// <summary>正在执行 ApplyZombieBite 的僵尸（前缀置、后缀清）；DeviceBiteDamagePatch 据此只在实际咬伤时把 BiteByAll 设备的
-        /// 表值置 0，让官方走 AttackValue 兜底——选塔路径（FindBiteableNearby）也查同一张表，那里不在本窗口内，仍取表值（可咬标记）。</summary>
-        internal static Zombie BitingZombie;
-
         private static MethodBase TargetMethod() =>
             AccessTools.Method(typeof(TowerCombatManager), "ApplyZombieBite", new[] { typeof(Zombie) });
 
-        private static void Prefix(Zombie zombie) => BitingZombie = zombie;
-
         private static void Postfix(Zombie zombie)
         {
-            BitingZombie = null;
             try
             {
                 if (zombie == null || !XpOn()) return;   // XP 关=反伤不入账
@@ -1065,27 +924,6 @@ internal static class DeviceXpRuntime
                 Award(furn, counter);
             }
             catch (Exception e) { EndlessGuardPlugin.Trace("[XP] ApplyZombieBite postfix: " + e.Message); }
-        }
-    }
-
-    // =====================================================================
-    // 锚点 3b：TowerCombatManager.GetDeviceBiteDamage（BiteByAll 设备实际咬伤时表值置 0 → 官方 ApplyZombieBite 走自己的 AttackValue 兜底）
-    // =====================================================================
-
-    [HarmonyPatch]
-    internal static class DeviceBiteDamagePatch
-    {
-        private static MethodBase TargetMethod() =>
-            AccessTools.Method(typeof(TowerCombatManager), "GetDeviceBiteDamage", new[] { typeof(int), typeof(int) });
-
-        private static void Postfix(int __1, ref int __result)
-        {
-            try
-            {
-                if (ApplyZombieBitePatch.BitingZombie == null || !ModDevices.BiteByAll(__1)) return;   // 选塔路径/非 BiteByAll 设备：表值原样
-                __result = 0;   // 官方对 ≤0 的表值自行兜底为 zombie.AttackValue（沙包/尖刺/电网同一条路）；伤害与扣耐久全在官方
-            }
-            catch (Exception e) { EndlessGuardPlugin.Trace("[XP] biteDamage: " + e.Message); }
         }
     }
 
