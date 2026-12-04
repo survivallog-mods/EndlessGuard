@@ -27,7 +27,7 @@ internal static class DeviceXpRepairRule
         EndlessGuardPlugin.Trace(line);
     }
 
-    /// <summary>GuardTicker 每 2 秒调用，紧随 <see cref="DeviceRepairRule.OnStep"/> 之后（依赖箭塔基础值已写入表）。</summary>
+    /// <summary>GuardTicker 每 2 秒调用，紧随 <see cref="DeviceRepairRule.OnStep"/> 之后（依赖箭塔基础值已写入表）。不受 Defense.XPEnabled 影响——可修理性与经验系统无关。</summary>
     internal static void OnStep() => EnsureDerivedRowCoverage();
 
     /// <summary>派生等级行 HpPerUnit 覆盖（幂等复核；表未装好＝下轮再试；行缺失/为空＝置 done 打一条不刷屏）。</summary>

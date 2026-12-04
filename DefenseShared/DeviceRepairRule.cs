@@ -32,7 +32,7 @@ internal static class DeviceRepairRule
     private static int _injects;
     private const int MaxInjects = 10;
 
-    /// <summary>GuardTicker 每 2 秒调用。不受 Defense.XPEnabled 影响——可修理性与经验系统无关。</summary>
+    /// <summary>由宿主的主巡检每 2 秒调用。不受宿主经验开关的影响——可修理性与经验系统无关。</summary>
     internal static void OnStep() => EnsureHpPerUnitCoverage();
 
     /// <summary>HpPerUnit 表覆盖（幂等复核；表未装好＝下轮再试；行缺失/为空＝置 done 打一条不刷屏）。</summary>

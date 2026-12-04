@@ -521,7 +521,7 @@ internal static class TowerSelDiag
     private static bool Interesting(AgentModel m)
     {
         var cfg = Get(() => m.configId, "AgentModel.configId");
-        if (DeviceXpMath.IsTrackedDevice(cfg) || ModDevices.IsModDevice(cfg)) return true;   // mod 三塔（箭塔/线圈/光棱塔）全部纳入
+        if (DeviceXpMath.IsTrackedDevice(cfg) || ModDevices.IsModDevice(cfg)) return true;   // 本 mod 设备（箭塔及其派生等级行）
         var n = SafeObjName(m);
         return n != null && n.IndexOf("Tripo", StringComparison.OrdinalIgnoreCase) >= 0;
     }

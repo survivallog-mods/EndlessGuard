@@ -4,6 +4,7 @@ using Xunit;
 namespace SurvivalLog.DefenseShared.Tests;
 
 /// <summary>设备登记表的契约测试；两个 mod 的测试工程链接同一份。</summary>
+[Collection("ModDevices")]
 public class ModDevicesTests
 {
     private static readonly ModDevices.Def Arrow = new(99005, "eg_arrow_tower.png");
