@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using SurvivalLog.DefenseShared;
 using UnityEngine;
 
 namespace SurvivalLog.EndlessGuard;

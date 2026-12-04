@@ -5,6 +5,7 @@ using GameCore.HotUpdate;                 // Furniture / BaseSingleton（F2 场�
 using GameCore.HotUpdate.Battle.Logic;    // BattleLogicWorld / TransformComponent（F2）
 using HarmonyLib;
 using Il2CppInterop.Runtime;
+using SurvivalLog.DefenseShared;
 using UnityEngine;
 using Object = UnityEngine.Object;
 

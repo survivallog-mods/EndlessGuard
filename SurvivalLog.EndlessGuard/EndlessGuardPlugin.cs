@@ -4,6 +4,7 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using Il2CppInterop.Runtime.Injection;
+using SurvivalLog.DefenseShared;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -43,6 +44,14 @@ public sealed class EndlessGuardPlugin : BasePlugin
     public override void Load()
     {
         Log = base.Log;
+        DefenseHost.Trace = Trace;
+        DefenseHost.SlotKey = () => DeviceXpRuntime.SlotKey;
+        ModDevices.Register(ArrowTower.Def);
+        ModDevices.BaseCfgOf = DeviceXpMath.BaseCfgOf;
+        ModDevices.ExtraDevices = DeviceXpMath.IsTrackedDevice;
+        // 临时：随线圈 / 光棱塔代码在下一任务删除
+        ModDevices.Register(TeslaCoil.Def);
+        ModDevices.Register(PrismTower.Def);
         Enabled = Config.Bind("General", "Enabled", true, "总开关：false=全部功能还原官方（本局已生效的改动保留，重启后完全干净）。");
         PreventNewFalls = Config.Bind("Fall", "PreventNewFalls", true, "拦截全部新沦陷（三模式通吃）。");
         RestoreFallenPoints = Config.Bind("Fall", "RestoreFallenPoints", true, "读档后恢复已沦陷的交易点/探险图（营地按剧情链状态区分；恢复例程幂等）。");
@@ -132,6 +141,7 @@ internal sealed class GuardTicker : MonoBehaviour
         try { CoilLink.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker CoilLink: " + e.Message); }   // 必须在 TeslaCoil.OnStep 之后：行注入先于档位写入
         try { PrismTower.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Prism: " + e.Message); }
         try { DeviceRepairRule.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker Repair: " + e.Message); }
+        try { DeviceXpRepairRule.OnStep(); } catch (Exception e) { EndlessGuardPlugin.Trace("ticker XpRepair: " + e.Message); }
     }
 }
 

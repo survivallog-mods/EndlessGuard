@@ -4,7 +4,7 @@ using UnityEngine.AI;                     // NavMeshObstacle
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace SurvivalLog.EndlessGuard;
+namespace SurvivalLog.DefenseShared;
 
 /// <summary>
 /// 设备模型的官方根契约——选取、拆除、搬动、耐久界面、修理、藤蔓的公共前提（逻辑与数值从箭塔 fixwave2~7 原样抽出）。
@@ -57,7 +57,7 @@ internal static class DeviceModel
         if (root == null)
             return "ShowState=fail:null ModelAnimator=fail:null NavMeshObstacle=fail:null HeadBar/CenterPoint=fail:null";
 
-        try { EnsureStateGroups(root); } catch (Exception e) { EndlessGuardPlugin.Trace("[Device] state groups: " + e.Message); }
+        try { EnsureStateGroups(root); } catch (Exception e) { DefenseHost.Trace?.Invoke("[Device] state groups: " + e.Message); }
 
         string ss, ma, nmo, anch;
         bool a1, a2, a3, a4;
@@ -65,7 +65,7 @@ internal static class DeviceModel
         try { anch = EnsureAnchors(root, shape, out a4); } catch (Exception e) { anch = "fail:" + e.Message; a4 = false; }
         try { ma = EnsureModelAnimator(root, shape, out a2); } catch (Exception e) { ma = "fail:" + e.Message; a2 = false; }
         try { nmo = EnsureNavObstacle(root, shape, out a3); } catch (Exception e) { nmo = "fail:" + e.Message; a3 = false; }
-        try { EnsureBoxCollider(root, shape); } catch (Exception e) { EndlessGuardPlugin.Trace("[Device] collider: " + e.Message); }
+        try { EnsureBoxCollider(root, shape); } catch (Exception e) { DefenseHost.Trace?.Invoke("[Device] collider: " + e.Message); }
         added = a1 || a2 || a3 || a4;
         return "ShowState=" + ss + " ModelAnimator=" + ma + " NavMeshObstacle=" + nmo
              + " HeadBar/CenterPoint=" + anch;
@@ -105,10 +105,10 @@ internal static class DeviceModel
                 }
             }
             if (traceAlways || stripped > 0 || layerFixed > 0)
-                EndlessGuardPlugin.Trace("[Device] sweep: stripped=" + stripped
-                                         + " layerFixed=" + layerFixed + " on " + tag);
+                DefenseHost.Trace?.Invoke("[Device] sweep: stripped=" + stripped
+                                           + " layerFixed=" + layerFixed + " on " + tag);
         }
-        catch (Exception e) { EndlessGuardPlugin.Trace("[Device] sweep: " + e.Message + " on " + tag); }
+        catch (Exception e) { DefenseHost.Trace?.Invoke("[Device] sweep: " + e.Message + " on " + tag); }
         return stripped;
     }
 

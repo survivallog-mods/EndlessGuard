@@ -1,4 +1,5 @@
 using System;
+using SurvivalLog.DefenseShared;
 using SurvivalLog.ModShared;
 
 namespace SurvivalLog.EndlessGuard;
@@ -11,6 +12,7 @@ internal static class TeslaCoil
     internal const int Id = 99006;
     internal const int BaseAttack = 24;
     internal const string ResName = "P_TeslaCoil";
+    internal static readonly ModDevices.Def Def = new ModDevices.Def(Id, "eg_tesla_coil.png", biteByAll: true);
     internal static readonly int[] Materials = { 20372, 20372, 20372, 20372, 20372, 20372, 20372, 20372, 20372, 20371, 20371, 20371, 20371, 20371, 20371, 20312, 20312, 20312, 20312, 20312, 20312 };   // 电线×9+集成电路×6+钢化玻璃×6
 
     private const int DefenseLvKey = 4;
@@ -44,7 +46,7 @@ internal static class TeslaCoil
         var dl = cm._Config_DefenseLv_Dict;
         if (td == null || fu == null || it == null || pl == null || dl == null) return false;
 
-        _iconWeb = ModDevices.EnsureIcon(ModDevices.Coil);   // 专属图标落盘先行（结果定图标走专属还是木板退路）
+        _iconWeb = ModDevices.EnsureIcon(Def);   // 专属图标落盘先行（结果定图标走专属还是木板退路）
 
         if (SentinelsGreen(td, fu, it, pl, dl))
         {

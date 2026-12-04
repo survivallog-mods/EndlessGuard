@@ -6,6 +6,7 @@ using GameCore.HotUpdate.Battle.Logic;             // BattleLogicWorld / Furnitu
 using GameCore.HotUpdate.Battle.Show;              // AgentModelManager / AgentModel / MouseRaycastService
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;   // Il2CppStructArray（GetMouseHits 的 out 数组实型）
+using SurvivalLog.DefenseShared;
 using UnityEngine;
 
 namespace SurvivalLog.EndlessGuard;

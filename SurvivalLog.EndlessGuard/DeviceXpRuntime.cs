@@ -5,6 +5,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using HarmonyLib;
 using GameCore.HotUpdate.Battle.Logic;
+using SurvivalLog.DefenseShared;
 using UnityEngine;
 
 namespace SurvivalLog.EndlessGuard;

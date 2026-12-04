@@ -1,4 +1,5 @@
 using System;
+using SurvivalLog.DefenseShared;
 using SurvivalLog.ModShared;
 
 namespace SurvivalLog.EndlessGuard;
@@ -12,6 +13,7 @@ internal static class PrismTower
     internal const int Id = 99007;
     internal const int BaseAttack = 40;
     internal const string ResName = "P_PrismTower";
+    internal static readonly ModDevices.Def Def = new ModDevices.Def(Id, "eg_prism_tower.png", biteByAll: true);
     internal static readonly int[] Materials = { 20004, 20004, 20004, 20005, 20002, 20002, 20002, 20002 };   // 铁皮×3+木片+碎玻璃×4
 
     private const int DefenseLvKey = 4;
@@ -45,7 +47,7 @@ internal static class PrismTower
         var dl = cm._Config_DefenseLv_Dict;
         if (td == null || fu == null || it == null || pl == null || dl == null) return false;
 
-        _iconWeb = ModDevices.EnsureIcon(ModDevices.Prism);   // 专属图标落盘先行（结果定图标走专属还是木板退路）
+        _iconWeb = ModDevices.EnsureIcon(Def);   // 专属图标落盘先行（结果定图标走专属还是木板退路）
 
         if (SentinelsGreen(td, fu, it, pl, dl))
         {

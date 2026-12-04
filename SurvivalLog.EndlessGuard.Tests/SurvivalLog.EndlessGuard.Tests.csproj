@@ -16,6 +16,8 @@
     <Compile Include="../SurvivalLog.EndlessGuard/ArrowTowerFxMath.cs" />
     <Compile Include="../SurvivalLog.EndlessGuard/CoilLinkMath.cs" />
     <Compile Include="../SurvivalLog.EndlessGuard/PrismForwardMath.cs" />
+    <Compile Include="../DefenseShared/ModDevices.cs" />
+    <Compile Include="../DefenseShared/ModDevices.Tests.cs" />
   </ItemGroup>
 
   <ItemGroup>

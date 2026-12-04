@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GameCore.HotUpdate.Battle.Logic;    // Furniture（内容来源的输入）
+using SurvivalLog.DefenseShared;
 using UnityEngine;                         // Sprite
 
 namespace SurvivalLog.EndlessGuard;

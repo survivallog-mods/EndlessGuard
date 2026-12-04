@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using BepInEx;
 using Il2CppInterop.Runtime.Injection;
+using SurvivalLog.DefenseShared;
 using UnityEngine;
 using Object = UnityEngine.Object;
 

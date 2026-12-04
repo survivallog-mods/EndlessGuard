@@ -2,7 +2,7 @@ using System.Reflection;
 using GameCore.HotUpdate.Battle.Logic;
 using HarmonyLib;
 
-namespace SurvivalLog.EndlessGuard;
+namespace SurvivalLog.DefenseShared;
 
 /// <summary>
 /// mod 设备的悬停名字放行（2026-12-03，实机根因修复）。
@@ -32,7 +32,7 @@ internal static class ModDeviceHoverPatch
             __result = true;
             if (_traced) return;
             _traced = true;
-            EndlessGuardPlugin.Trace("[Hover] mod 设备悬停名字放行 cfg=" + __instance.AgentConfigId);
+            DefenseHost.Trace?.Invoke("[Hover] mod 设备悬停名字放行 cfg=" + __instance.AgentConfigId);
         }
         catch { }
     }
