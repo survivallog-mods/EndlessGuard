@@ -17,20 +17,9 @@
   <ItemGroup>
     <Compile Include="../ModShared/BagTableRw.cs" />
     <Compile Include="../ModShared/WelcomeTip.cs" />
-    <Compile Include="../ModShared/TeslaFxCoilArcs.cs" />
-    <Compile Include="../ModShared/TeslaFxGeo.cs" />
-    <Compile Include="../ModShared/TeslaFxRig.cs" />
-    <Compile Include="../ModShared/TeslaFxMeshes.cs" />
-    <Compile Include="../ModShared/TeslaFxPainter.cs" />
-    <Compile Include="../ModShared/PrismFxGeo.cs" />
-    <Compile Include="../ModShared/PrismFxRig.cs" />
-    <Compile Include="../ModShared/PrismFxPainter.cs" />
+    <Compile Include="../DefenseShared/*.cs" Exclude="../DefenseShared/*.Tests.cs" />
     <EmbeddedResource Include="scavenge_plans.json" />
     <EmbeddedResource Include="Resources\eg_arrow_tower.png" />
-    <EmbeddedResource Include="Resources\eg_tesla_coil.png" />
-    <EmbeddedResource Include="Resources\eg_prism_tower.png" />
-    <EmbeddedResource Include="Resources\eg_buff_coil_link.png" />
-    <EmbeddedResource Include="..\_tools\EGAssets\BundleOutput\endlessguard_tesla" LogicalName="SurvivalLog.EndlessGuard.Resources.endlessguard_tesla" />
   </ItemGroup>
 
   <!-- 单测工程（Task 1 device-xp）：链接 DeviceXpMath.cs 源文件编译，internal 经此可见 -->
@@ -79,7 +68,7 @@
       <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\UnityEngine.AIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <!-- 悬停弹窗扩展（DeviceHeadBarExt）：uGUI 文本节点所需 -->
+    <!-- 悬停弹窗扩展（DeviceHeadBarExt）：uGUI 文本节点所需（DeviceHeadBarExt 已迁至红警仓；引用暂留，去留待作者决定） -->
     <Reference Include="UnityEngine.UI">
       <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
@@ -92,7 +81,7 @@
       <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <!-- 悬停 buff 图标（DeviceHeadBarExt）：内嵌 PNG 解码 Texture2D.LoadImage 所需 -->
+    <!-- 悬停 buff 图标（DeviceHeadBarExt）：内嵌 PNG 解码 Texture2D.LoadImage 所需（DeviceHeadBarExt 已迁至红警仓；引用暂留，去留待作者决定） -->
     <Reference Include="UnityEngine.ImageConversionModule">
       <HintPath>E:\SteamLibrary\steamapps\common\Survival Log\BepInEx\interop\UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>false</Private>

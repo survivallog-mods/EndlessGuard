@@ -30,9 +30,7 @@
 - 新规划与「自选规划（PlanPick）」完全兼容：自选页可搜可买（非今日候选按倍率计价）
 - 已购规划是存档数据：卸载本 mod 后已买的不消失，但新增条目和柜子上货效果随之停止
 - 补授用 `GrantPlanId`/`GrantPlanIds` 配置仅面向异常丢卡恢复，平时留 0/空即可
-
-## 署名
-磁暴线圈、光棱塔 3D 模型作者 Ska-Ara（https://sketchfab.com/ska-ara），遵循 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。
+- 已摆磁暴线圈或已买「磁暴线圈包裹」的存档，请同时安装红警防线（RedAlertTowers）
 
 ## 卸载
 删除 dll 即可。存档里的持有记录是游戏自己的数据，不受影响。

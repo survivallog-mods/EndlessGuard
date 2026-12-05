@@ -17,7 +17,6 @@
 - **购买通道说明**：新规划不在每日三选一的随机池里，通过「自选规划」列表上架购买（与本套件 PlanPick 同装即出现在其目录中）；不装 PlanPick 时，前三项功能照常，新规划无处可买。
 - **设备经验升级**（默认开）：防御设备（沙包 / 尖刺障碍 / 电网 / 机械电锯 / 箭塔）打怪、承伤、击杀都攒经验，逐级变强——武器类攻击 +15%/级、攻速 +8%/级、耐久 +30%/级、受伤 -10%/级；沙包专精血牛（耐久 +25%/级、受伤 -12%/级）；箭塔另加射程 +0.55 格/级。升级瞬间回满血，悬停设备名显示「Lv.N · 升级 x/y」（满级 MAX）。读档 / 修理后 2 秒内自动校准属性（升级不丢）。数据存 mod 本地 JSON，不写游戏存档。
 - **新防御设备：箭塔**：工作台新配方「箭塔包裹」（木片×2 + 铁皮 + 碎玻璃），防线 Lv4（工事技师）解锁。定位高攻速射远射程的单体玻璃炮：攻 14 / 1.5 秒一发 / 3 格射程起步（满级 5.2 格），血量只有电锯一半、无减伤成长——输出换生存，被摸到就疼。外观为程序化拼装的木质哨塔（零外部资产），弩机自动索敌转向，箭矢追踪弹道必命中。
-- **磁暴线圈联动增伤**：在场的磁暴线圈越多，每一台的伤害越高——2 台 120%、3 台 150%、4 台 200%、5 台 300%（封顶 5 台，不看距离，摆下就算）。拆掉一台就跟着降档，只剩 1 台恢复原伤害。鼠标悬停线圈时，名字与耐久条之间显示一个联动 buff 图标「⚡ Lv.N」（N=联动台数）。放、拆后 2 秒内生效；不写游戏存档。
 
 ## 三、安全与还原
 
@@ -27,6 +26,7 @@
 - 卸载后：已恢复的交易点 / 探险图、已购买的新规划都保留（它们已是游戏官方数据）；已购的 11 条新规划会留下无害的孤儿记录。新沦陷恢复官方判定（会继续按日程沦陷）。
 - 不回滚已经触发过的一次性事件（沦陷广播、遗产事件是历史新闻，只拦以后）。
 - 已进入撤离剧情链的营地不恢复（剧情一致性）。
+- 磁暴线圈、光棱塔已迁至独立 mod「红警防线」（RedAlertTowers），本 mod 不再提供；已摆线圈的存档请同时安装红警防线。旧版留下的 BepInEx\plugins\EndlessGuard\assets\ 目录可手动删除。
 
 ## 四、安装与卸载
 
@@ -62,7 +62,7 @@
 | Defense.SandbagDefFactor | 0.88 | 沙包每级受伤×此系数（每级减伤 12%；改后 2 秒内自动重算） |
 | Defense.TowerRangeStep | 0.55 | 箭塔射程每级 +此格数（基础 3 格，Lv5=5.2 格；改后 2 秒内自动重算） |
 | Defense.ShowLevel | true | 悬停防御设备名附等级与升级进度（名称 Lv.N · 升级 x/y，满级 Lv.N MAX）；false=还原官方悬停名 |
-> 旧版本说明：`Fall.StripPendingFallTags`（剥倒计时 tag 改为无条件执行）与 `Plans.RichnessStep`（物资份数完全按官方"探索物资"难度档）两个键已于 2026-10-25 撤除；防御设备（箭塔、磁暴线圈、光棱塔）不设开关、装上即生效，`Defense.ArrowTowerEnabled`、`Defense.TeslaCoilEnabled`、`Defense.CoilLinkEnabled`、`Defense.PrismTowerEnabled`、`Defense.PrismForwardingEnabled` 均已撤除。cfg 文件里残留的旧键 BepInEx 自动忽略，无需手清。
+> 旧版本说明：`Fall.StripPendingFallTags`（剥倒计时 tag 改为无条件执行）与 `Plans.RichnessStep`（物资份数完全按官方"探索物资"难度档）两个键已于 2026-10-25 撤除；箭塔不设开关、装上即生效，`Defense.ArrowTowerEnabled`、`Defense.TeslaCoilEnabled`、`Defense.CoilLinkEnabled`、`Defense.PrismTowerEnabled`、`Defense.PrismForwardingEnabled` 均已撤除。cfg 文件里残留的旧键 BepInEx 自动忽略，无需手清。磁暴线圈、光棱塔已于 2026-12-04 迁至独立 mod「红警防线」（RedAlertTowers）。
 
 ## 六、English
 
@@ -77,14 +77,12 @@
 - Purchase channel: the new plans are not in the daily random pool; they are listed and bought through the Plan Pick catalog (install the suite's Plan Pick to see them). Without Plan Pick, the first three features still work but the new plans cannot be bought.
 - Device XP leveling (default on): defense devices (sandbag / spike barrier / electric fence / chainsaw / arrow tower) earn XP from shooting, tanking hits and kills, and level up — weapon-class devices gain +15% attack, +8% fire rate, +30% durability and -10% damage taken per level; the sandbag is the HP specialist (+25% durability, -12% damage taken per level); the arrow tower additionally gains +0.55 range tiles per level. Devices heal to full on level-up, and hovering a device shows "Lv.N · x/y" (MAX at cap). Stats are re-calibrated within 2 seconds after loading a save. Level data lives in a mod-local JSON, never in the game save.
 - New defense device — Arrow Tower: a workshop recipe ("Arrow Tower Package": wood chip ×2 + iron sheet + broken glass), unlocked at defense line Lv4. A single-target glass cannon — high attack (14), fast fire (1.5s), long range (3 tiles, up to 5.2 at Lv5) with only half the chainsaw's HP and no damage-reduction growth. Rendered as a procedurally assembled wooden watchtower (zero external assets) with an auto-aiming ballista and hit-certain tracer arrows.
-- Tesla coil link damage: the more tesla coils are placed, the harder each one hits — 2 coils 120%, 3 150%, 4 200%, 5 300% (capped at 5, distance irrelevant). Removing one drops the tier; a lone coil deals base damage. Hovering a coil shows a link buff icon (⚡ Lv.N, N = linked coils) between its name and the durability bar. Takes effect within 2 seconds of placing or removing; never touches the game save.
 
 **Requirements / Install / Uninstall**
-Survival Log (Steam AppID 4164790) + BepInEx 6 IL2CPP. Install the Full package (bundled BepInEx 6 base — extract into the game root, `steamapps\common\Survival Log`) or the PluginOnly package (drop `SurvivalLog.EndlessGuard.dll` into `BepInEx\plugins\` if BepInEx 6 is already installed). Uninstall = delete the DLL; new falls resume the vanilla schedule, while revived points and purchased plans are kept (official save data; the 11 purchased entries leave harmless orphan records). Device levels live in `BepInEx\plugins\EndlessGuard_data\device_levels.json` (mod-local JSON) — deleting the DLL reverts every device stat to vanilla on the next save load.
+Survival Log (Steam AppID 4164790) + BepInEx 6 IL2CPP. Install the Full package (bundled BepInEx 6 base — extract into the game root, `steamapps\common\Survival Log`) or the PluginOnly package (drop `SurvivalLog.EndlessGuard.dll` into `BepInEx\plugins\` if BepInEx 6 is already installed). Uninstall = delete the DLL; new falls resume the vanilla schedule, while revived points and purchased plans are kept (official save data; the 11 purchased entries leave harmless orphan records). The tesla coil and the prism tower have moved to the standalone mod RedAlertTowers — saves with placed coils must install it alongside. Device levels live in `BepInEx\plugins\EndlessGuard_data\device_levels.json` (mod-local JSON) — deleting the DLL reverts every device stat to vanilla on the next save load.
 
 **Configuration**
-Config file: `BepInEx\config\com.local.survivallog.endlessguard.cfg`. Key knobs: the three fall-protection switches (all default on), and the `Defense.*` group for the XP system and arrow tower — master switch `Defense.XPEnabled`, plus tunables for XP multiplier, threshold scale, level cap (1–5), kill bonus, sandbag rates and per-class growth steps (all default to spec values; step changes re-calibrate leveled devices within 2 seconds), `Defense.ShowLevel` (hover readout); the defense devices (arrow tower, tesla coil, prism tower) have no switches — always on. Changes take effect without restarting.
+Config file: `BepInEx\config\com.local.survivallog.endlessguard.cfg`. Key knobs: the three fall-protection switches (all default on), and the `Defense.*` group for the XP system and arrow tower — master switch `Defense.XPEnabled`, plus tunables for XP multiplier, threshold scale, level cap (1–5), kill bonus, sandbag rates and per-class growth steps (all default to spec values; step changes re-calibrate leveled devices within 2 seconds), `Defense.ShowLevel` (hover readout); the arrow tower has no switch — always on. Changes take effect without restarting.
 
 **Credits**
 By Night (Douyin 166660371). Free for personal use. Do NOT re-upload or redistribute anywhere without permission.
-3D models "Red Alert 2 - Soviet Tesla coil" and "Red Alert 2 - Allied Prism tower" by Ska-Ara (https://sketchfab.com/ska-ara), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).

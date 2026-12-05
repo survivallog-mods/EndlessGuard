@@ -6,6 +6,7 @@ using GameCore.HotUpdate.Battle.Logic;             // BattleLogicWorld / Furnitu
 using GameCore.HotUpdate.Battle.Show;              // AgentModelManager / AgentModel / MouseRaycastService
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;   // Il2CppStructArray（GetMouseHits 的 out 数组实型）
+using SurvivalLog.DefenseShared;
 using UnityEngine;
 
 namespace SurvivalLog.EndlessGuard;
@@ -520,7 +521,7 @@ internal static class TowerSelDiag
     private static bool Interesting(AgentModel m)
     {
         var cfg = Get(() => m.configId, "AgentModel.configId");
-        if (DeviceXpMath.IsTrackedDevice(cfg) || ModDevices.IsModDevice(cfg)) return true;   // mod 三塔（箭塔/线圈/光棱塔）全部纳入
+        if (DeviceXpMath.IsTrackedDevice(cfg) || ModDevices.IsModDevice(cfg)) return true;   // 本 mod 设备（箭塔及其派生等级行）
         var n = SafeObjName(m);
         return n != null && n.IndexOf("Tripo", StringComparison.OrdinalIgnoreCase) >= 0;
     }

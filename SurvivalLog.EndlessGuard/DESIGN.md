@@ -15,8 +15,6 @@
 4. **生存规划扩展**（ExtendScavengePlans）：注入 11 条拾遗系列新条目（超市拾遗·六~十 / 医院踏勘·三~五 / 学校摸排·三~五），D100-D300 每 20 天一条——**内容层**扩池解锁新物品（物资份数完全按官方"探索物资"难度，2026-10-25 作者定案撤数量层），给无尽后期持续供给 + 生存点回收（全买 494 点）。
 5. **设备经验升级**（DeviceXp*，spec `docs/superpowers/specs/2026-10-30-defense-upgrade-arrowtower-design.md`）：五件防御设备（沙包 36001/尖刺 36002/电网 36003/电锯 36004/箭塔 99005）打怪承伤攒经验逐级成长，悬停可见等级进度（§2.7）；
 6. **新防御设备：箭塔**（ArrowTower*，同 spec §4）：ID 99005 四表内存注入的高攻速射单体玻璃塔 + 程序化木塔模型 + 索敌动画与追踪箭矢（§2.8）。
-7. **磁暴线圈联动增伤**（CoilLink*，spec `docs/superpowers/specs/2026-11-29-coil-link-damage-design.md`）：在场磁暴线圈按台数分档提高全部线圈伤害（2 台 120% … 5 台 300%，封顶 5 台，不看距离），改配置行 + 官方 `OnInit` 重读生效、零组件直写；悬停弹窗新增一行联动提示（自有节点，不走名字通道）（§2.9）。
-8. **新防御设备：光棱塔 + 接力支援网 + 扩散**（PrismTower* / PrismForward* / PrismFx*，spec `docs/superpowers/specs/2026-12-01-prism-tower-design.md`）：ID 99007 单体直线光束塔（单塔射程 6、间隔 1.8 s）；5 格内的其他光棱塔接力支援开火塔（每发实时选网，最多 8 座），每座支援塔让这一发伤害 +150%、射程 +0.75 格（满配 12）、攻击间隔 −5%，支援塔支援一次扣半份电费并重新走攻击间隔（一座塔一个计时器）；支援 ≥2 座时命中点 2 格内扩散 30%+5%×支援数；光束随支援数增粗、接力支援光束、贴地冲击光波、散射光束（§2.10）。
 
 配合逻辑：功能 1-3 保供给线（有图可去），功能 4 保产出线（去了有货、越买越富、点数有处花），功能 5-6 保防线（守得住、守得久——后期尸潮强度下防御设备从"一次性消耗品"变成长线养成）。
 
@@ -143,7 +141,7 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 1. **纯数值内核**（DeviceXpMath.cs，零游戏依赖、单测 101/101）：等级曲线=累计阈值 `{1200,3600,8400,16800}`（"阈值即到达"，一波普通尸潮升不满）；成长复利一律 `Math.Pow`、取整一律 `AwayFromZero`。成长步长/等级上限 Task 9 全部参数化（可选参数默认值=spec §3.5 定值），cfg 直传：武器类攻 `×(1+WeaponAtkStep)^lv`（默认 0.15）、间隔 `×(1−WeaponIntervalStep)^lv`（默认 0.08，下限 0.6×base 不入 cfg）、耐久 `+base×HpStepRatio`（武器 0.30/沙包 0.25/箭塔 0.15 定值）、受伤 `×DefFactor^lv`（武器 0.90/沙包 0.88；箭塔恒 1=无减伤成长）、箭塔射程 `+0.55 格/级`（Lv1 3.0→Lv5 5.2）。
 2. **四锚点 Harmony**（DeviceXpRuntime.cs，逐类自动装配、全 try/catch + trace）：① `FurnitureDurabilityComponent.TakeDamage(int,bool,string,bool)` prefix 缩伤害（ref 写回截断取整；isRepair 不缩）+ postfix 按实掉血入账（沙包 ×2）；② `TowerCombatManager.FireDevice(Furniture, TowerDeviceComponent, IReadOnlyList<long>)` 前缀快照目标 HP、后缀按 `attack×count` 入账 + 快照存活→现在 ≤0 者逐个击杀追加（50%；HP 两次读数均有效才计，防幻影击杀），并 raise 托管侧 `DeviceFired(long,Vector3,long)` 事件（T8 弹道/动画消费）；③ `ApplyZombieBite(Zombie)` 反伤入账（尖刺 CounterDamage）；④ `HitZombieByWreck` 残骸撞尸入账。列表强转兜底链（List→IReadOnlyCollection→告警不记账）消除武器经验静默归零。
 3. **账本 + 巡检对账**（DeviceXpStore.cs + OnStep）：设备键=`(存档槽 GetLastPlayFileName, 家具配置 id, 格子坐标 "x,z")`（不可达退化实例 id）；条目 `{xp,lv}`，原子写（tmp+rename）+损坏容错，路径 `BepInEx/plugins/EndlessGuard_data/device_levels.json`——**mod 本地 JSON，零游戏存档写入**，删 dll 读档即还原官方数值。入账只置脏，GuardTicker 每 2s 统一落盘；巡检同时做读档重放：逐台比对 live 组件值与"账本等级+首见基线"的目标值，漂移才 ApplyLevel 重放（幂等收敛），**cfg 步长改动同经此通道 2 秒内自动重算已升级设备**。校准熔断器（RecalFuse）：连续 3 步不收敛即停（封死官方钳制 MaxDurability 时的每 2s 回血循环），槽切换复位。
-4. **升级生效与展示**：ApplyLevel 直写 `TowerDeviceComponent.Attack/AttackIntervalSeconds`（+箭塔 `AttackRangeSqr`=TargetRange²）与 `FurnitureDurabilityComponent.AddMaxDurability/AddCurrentDurability`（正增量回满=升级满血语义）；基线"首见即拍"先于任何改写。悬停（DeviceXpHover）postfix 挂 `Furniture.PushTowerDeviceHoverName(bool)`（反汇编逐指令实证显示名通道=NotifyInstance 0x45A→AgentModel.Furniture_SetDisplayName，可写），**不再经该通道重推**「名称 Lv.N · 升级 x/y」（满级 MAX）——旧"补推 1114"已退役：2026-10-31 退役时记为"通道对增写已死、增强文本从未出现"（记录在 `DeviceXpHover.cs` 类头，该文件按 spec 非目标未改），2026-11-29 复核推翻该判断：通道可写，作者观察到的症状是"有时生效有时不生效、与官方名来回切换"。成因：每次隐藏悬停条（`Furniture_HideHeadBar` → `HideHp`）都按配置行名字重置 `_baseName`（`SetName`/`SetDisplayName`/`SetCustomName` 三个写入方同此），补推的名字被冲掉，根因见 §2.9；该后缀现在只作悬停事件触发器打 trace（`[XP] hoverinfo`），等级文本改由派生配置行的名字本身承载。悬停弹窗扩展的现行设计（自有节点）见 §2.9。
+4. **升级生效与展示**：ApplyLevel 直写 `TowerDeviceComponent.Attack/AttackIntervalSeconds`（+箭塔 `AttackRangeSqr`=TargetRange²）与 `FurnitureDurabilityComponent.AddMaxDurability/AddCurrentDurability`（正增量回满=升级满血语义）；基线"首见即拍"先于任何改写。悬停（DeviceXpHover）postfix 挂 `Furniture.PushTowerDeviceHoverName(bool)`（反汇编逐指令实证显示名通道=NotifyInstance 0x45A→AgentModel.Furniture_SetDisplayName，可写），**不再经该通道重推**「名称 Lv.N · 升级 x/y」（满级 MAX）——旧"补推 1114"已退役：2026-10-31 退役时记为"通道对增写已死、增强文本从未出现"（记录在 `DeviceXpHover.cs` 类头，该文件按 spec 非目标未改），2026-11-29 复核推翻该判断：通道可写，作者观察到的症状是"有时生效有时不生效、与官方名来回切换"。成因：每次隐藏悬停条（`Furniture_HideHeadBar` → `HideHp`）都按配置行名字重置 `_baseName`（`SetName`/`SetDisplayName`/`SetCustomName` 三个写入方同此），补推的名字被冲掉，根因见红警仓 `DESIGN.md` §2.1（迁出说明见 §2.9）；该后缀现在只作悬停事件触发器打 trace（`[XP] hoverinfo`），等级文本改由派生配置行的名字本身承载。悬停弹窗扩展的现行设计（自有节点）已随磁暴线圈迁至红警仓，见该仓 `DESIGN.md` §2.1（迁出说明见 §2.9）。
 
 **cfg 门（Task 9）**：`Defense.XPEnabled=false` → `XpOn()` 门让全部 XP 补丁早退（无入账/无减伤写回/无对账/悬停官方原名），账本冻结不改写；已生效属性本局保留，重启读档还原官方原厂值。箭塔 FX 喂养（NoteTower）在 XP 关时照走——特效属塔本体，不设开关。其余旋钮（倍率/阈值缩放/等级上限/各类步长）读侧直取 `ConfigEntry.Value`：改值即刻生效，步长类经巡检 2 秒内重算；`MaxLevel` 只封顶今后升级（只升不降裁决，已超上限的账本等级属性保留，调回自动续上）。
 
@@ -153,73 +151,9 @@ Harmony postfix 挂 `EndlessManager.Initialize(saveData, gameMode)`（读档补�
 2. **程序化模型**（ArrowTowerModel.cs，spec §4.3 v2 精致版）：约 60 图元/≈900 面内存拼装木质望塔（石基+挑台+垛口+四坡顶+旗），材质克隆已放置设备 URP 材质改色（三级降级链：克隆→Shader.Find→Sprites/Default）。**Spike 结论**（对 10-29 build 逐指令核读）：`BattleResource` 缓存是归还复用池（TryGetCache=弹出非查询），直接 StorePrefab 我方模板会被 AddCache 杀掉——故改为 **Harmony postfix 挂三个 `LoadGameObject` 重载**：path 含「P_Tripo05」且 `__result==null`（miss 返 null 不抛）时补发模板 Instantiate 并镜像命中路径后处理（`__result` ref 回写 + IsByRef 静态核验）；失败两态隔离（补丁漂移→官方兜底盒+告警，postfix 异常→原样放行）。锚点「Head」（旋转弩机）/「Flag」（旗）为根的直接子物体，供 T8。
 3. **动画与弹道**（ArrowTowerFx.cs + ArrowTowerFxMath.cs，纯函数单测）：per-frame MonoBehaviour（双构造器 + public 生命周期，interop 桥接红线）；待机弩机 ±15° 正弦扫描、旗 ±16° 摆动；订阅 DeviceFired 索敌转向（120°/s 上限，待机/追踪共用 world→local yaw 换算）+ 0.2s 后坐；**追踪式箭矢=必命中表现层**（伤害在 FireDevice 内即时结算，箭只追目标实时位置，0.25s 上限/死亡飞最后已知点，并发 ≤8）。升级脉冲经 RenderPulse() 队列转投（Head 缩放 0.6s，emissive 不可靠裁决见类头⑥）。整组件不设开关（FX 属塔本体，装上即生效；总开关关时模型 Supply 拒供天然静默）。
 
-### 2.9 功能 7：磁暴线圈联动增伤 + 悬停弹窗扩展（2026-11-29 实现，Task 1-4）
+### 2.9 磁暴线圈与光棱塔（已迁出）
 
-现行设计方案汇总（线圈与光棱塔对照）：`docs/superpowers/specs/2026-12-03-defense-towers-design.md`。
-
-规则【作者决议】（spec §2）：在场磁暴线圈（99006）有几台就算几台——不看距离、楼层；封顶 5 台，全部线圈共用同一档位；只有 1 台时没有 buff，拆到只剩 1 台 buff 消失。"在场"判定【实现裁定】：当前世界里已安装且未销毁的线圈家具——断电、损坏待修、已落地未完工但还立着的照算（"存在就算"），未拆封的包裹（物品不是家具）与已销毁的不算（九步清单未覆盖这些状态，交付时另列三条显式检查）。档位数值写死在代码里（`CoilLinkMath.Multipliers`），不进 cfg：
-
-| 在场台数 N | 1 | 2 | 3 | 4 | 5（及以上） |
-|---|---|---|---|---|---|
-| 伤害倍率 | ×1.0 | ×1.2 | ×1.5 | ×2.0 | ×3.0 |
-| 相当于 | 100% | 120% | 150% | 200% | 300% |
-| 线圈单发攻击（基础 `TeslaCoil.BaseAttack`=24） | 24 | 29 | 36 | 48 | 72 |
-
-实证基线（spec §3）：反汇编 11-19 知识库版，并与实机 11-26 构建逐指令归一化比对，35 个相关方法全部一致；**本节地址为实机 11-26 构建 RVA**，非页首 10-23 基线。机制五层：
-
-1. **纯数值内核**（CoilLinkMath.cs，零游戏依赖，单测 28/28）：台数→档位（夹到 1..5）→倍率 / 含 buff 攻击力；取整一律 `AwayFromZero`；基础攻击 ≤0 原样返回（不做乘法）。基础攻击单源=`TeslaCoil.BaseAttack`（原 `InjectTower` 里写死的 24 提成常量，`TeslaCoil` 与 `CoilLink` 同引）。天赋不受影响：官方公式"攻击力 × (1 + 天赋比例)"，buff 在攻击力里，天赋照常叠在最外层。
-2. **状态式巡检：写行 + 官方重读**（CoilLink.cs）：逻辑状态只存一个数（另有只在病态下才写入的熔断表）**`AppliedTier`（当前已写入的档位，初值 1）**——buff 是否生效、生效到哪一档的唯一事实，伤害与悬停 buff 都读它。`GuardTicker` 每 2 秒调一次 `CoilLink.OnStep()`，排在 `TeslaCoil.OnStep` 之后（行注入必须先于档位写入），每步依次：
-   - ① 就绪门：总开关关 / 世界未建（主菜单、读档半程）/ Agent 列表空 = 整步跳过，不改档位；② 枚举在场线圈（自带一份：`GetAllAgent()` 滤 `IsDead` → `TryCast<Furniture>` → 基础行=线圈 id；线圈不在经验名单，`DeviceXpRuntime.DevicesInPlay` 枚举不到它）；③ 目标档位 `TierOf(N)`（联动不设开关、常开），期望攻击力 `BoostedAttack(BaseAttack, 档位)`；④ 取线圈 `Config_TowerDevice` 行（拿不到=返回，不改档位）。就绪探测/枚举/取组件/总开关门四个助手是 `DeviceXpRuntime` 同款 private 成员的照抄副本（spec §6：该文件不改）。
-   - **行漂移核对**：行的 `Attack` ≠ 期望 → 重写行。常态零写入；官方重建配置表后 `TeslaCoil.Inject` 把行拍回基础值时由它修回，已在线圈不受影响。
-   - **组件漂移核对**：逐台 `TowerDeviceComponent.Attack` ≠ 期望 → 调官方 `TowerDeviceComponent.OnInit(99006)`（0x30CC820）重读。依据（spec §3.2）：组件攻击力（+0x44）**只有一个官方写入方 `OnInit`**——从配置行重快照全部数值，同时重掷间隔抖动、重读间隔天赋、把开火计时器（+0x7C）复位；方法内无事件注册，可重复调用（本仓升级路径 `DeviceXpRuntime.ReinitFromRow` 已在运行中调用）。开火 `TowerCombatManager.FireDevice`（0x290BE40）开头只读组件攻击力，全程不写。
-   - **写入与还原不设单独路径**：档位一变，行先被行核对重写，随后全部在场线圈的组件值都与期望不符，组件核对自然让官方把每台重读一遍（等价于 spec §4.3"写行 → 逐台 OnInit → 记档位"）；之后新落地的线圈官方建组件时读到的行已含 buff，不用管。
-   - **trace**：档位变了打 `[Coil] link N=<台数> tier=<档位> ×<倍率> atk <旧>→<新> reinit=<本次重读台数>` 并记 `AppliedTier`；档位没变但本轮有写入打 `[Coil] link fix N=<台数> atk <行旧值>→<期望> reinit=<本次重读台数>`。稳态（台数不变）零写入、零 trace；写入只发生在档位变化（放、拆、损毁线圈，切换开关，进档后台数与已记档位不同）或漂移修复时。
-   - **收敛熔断**（`_unconverged`：线圈 InstanceId → 当时的期望值）：官方 `OnInit` 之后组件攻击力仍 ≠ 期望的线圈（只有游戏更新破坏了「OnInit=行值」才会出现）记入表，同一期望值下不再对它重读、只留一条 trace——否则每 2 秒全部重读、开火计时器被反复复位（间隔 2.2 秒 > 巡检 2 秒 = 线圈几乎不开火）；期望值变化（档位变）自动重试，表超 256 条清空。
-3. **为什么稳 / 代价**（spec §4.6/§4.7）：组件值的写入方仍然只有官方 `OnInit`，mod 只写配置行（行是进程内存态）；没有每发动作、没有"改了再改回去"，不存在两个写入方抢同一个值；官方任何时候重建组件（读档、修理、重进）读到的行都已是含 buff 的值。零存档写入：`AgentConfigId` 不变，组件攻击力不进存档（塔设备存档数据只存开火计时器 `TowerAttackTimerSeconds`），拆 mod 无痕。代价：识别延迟最长 2 秒（最多一发按旧档位结算）；档位变化那一刻全部线圈的开火计时器被官方 `OnInit` 复位一次，各最多延后一发；面板/图鉴里读这一行攻击力的数字随档位变化（=当前实际值）。备选（未选，spec §4.8）：直接写各线圈组件攻击力 + 挂 `OnInit` 后缀补贴——mod 成为组件值的第二个写入方，违背 fixwave2 原则，还要自己维护"哪些线圈被改过"。
-4. **不碰的东西**：官方伤害公式与扣血逻辑零接触——`Zombie.TakeHpDamage`（0x318DA60）是公共扣血入口（燃烧瓶、尖刺反伤、残骸撞击都走它），不挂不改，现有 `ZombieTakeHpDamagePatch` 保持只读；`DeviceXpRuntime.cs` / `DeviceXpHover.cs` 未改，伤害部分零新增挂点；连发数、攻击间隔、射程、目标数、耗电的配置值都不变；线圈不在经验名单，本功能不受 `Defense.XPEnabled` 影响。
-5. **悬停弹窗扩展：自有节点**（DeviceHoverContent.cs + DeviceHeadBarExt.cs）：
-   - **根因**（旧"补推 1114"退役，纠正 §2.7 第 4 点旧表述）：悬停弹窗是 uGUI 头条 `FurnitureHeadBar`（不是 WebUI）。悬停 = `Furniture.OnShowName`（0x3153BC0）→ 通知 1019 → `FurnitureHeadBar.ShowHp(hp, max, showName: true)`（0x3040070）→ `Obj_Name` 激活；离开 = 通知 1013 → `Furniture_HideHeadBar`（0x2FBC140）→ `HideHp` → `Obj_Name` 失活并**用配置行名字重置名字**。名字存储 `_baseName` 的三个写入方（`SetName`/`SetDisplayName`/`SetCustomName`）都从配置行名字或玩家自定义名重新推导——旧方案"官方推完再补推"每次隐藏都被这个重置冲掉，下次显示又是官方名，这就是作者看到的"有时生效有时不生效、与官方名来回切换"的根因；且普通悬停不触发通知 1114，只有掉血、损坏路径才推送，所以补推只在挨打后恰好生效；它推翻了 2026-10-31 记录里"通道对增写已死"的判断。
-   - **现行做法**：不在名字通道里加字。`DeviceHeadBarExt` 在 `Obj_Name` 下挂一个**自有 buff 图标行**（名 `EG_HoverBuff`，独立前缀——官方若按名搜 `Obj_Name` 子节点不会误中）：行下每个 buff 一格「图标 + `Lv.N`」，按登记顺序横向排；行水平居中于名字块，垂直取「名字文字底」与「耐久条顶」（血量填充图 `Img_HpValue` 实测换算到 `Obj_Name` 本地，量不到用默认间距 54；`Obj_Hp` 是罩住名字区的大容器、不能当血条量）的中点，即名字与耐久条之间。行/格子/图标是新建的 `RectTransform` 节点（图标 `Image`，Sprite 来自内嵌 PNG `Resources\eg_buff_coil_link.png`，`HoverIcons` 首次取用解码、全会话一份；解码必须走 `ImageConversion.LoadImage_Injected` 直调——本机 interop 里公开的 `LoadImage` 因 `ReadOnlySpan<T>.GetPinnableReference` 签名不一致而 JIT 失败，详见 `HoverIcons` 类头）；等级文本照官方先例 `NewTagRowText`（0x303B450）克隆 `Text_Name.gameObject` 后改属性（继承字体/材质/阴影/层；关 BestFit、字号 20、横纵溢出均 Overflow、左中对齐、金色 `#FFC94D`、`raycastTarget=false`）。行上挂 `CanvasGroup` 且 `ignoreParentGroups=true`——不随名字块的 0.5 透明度变暗（小图标半透明看不清），缩放仍继承（0.7：图标 28 → 屏上约 20px）。只写自有节点，`Text_Name` 与官方节点只读。**节点是 `Obj_Name` 的子节点，官方代码不认识它、从不改写：官方显示名字它就在、隐藏名字它就没**——显隐自动同步，不存在"事后重推"，也就不存在事件顺序问题。
-   - **内容来源注册表** `DeviceHoverContent`：往弹窗里加 buff 的唯一入口——`Register(Provider)`（输入家具，输出若干 `HoverBuff`{Id, 图标 Sprite, 等级}），`Build` 按登记顺序收集（图标为 null 的条目跳过并落 trace），单来源异常落 trace 后继续下一个；后期叠加的其他 buff 同样注册一个来源，自动排进图标行。受理对象 `IsCandidate` = 官方四件套 + 箭塔 + 线圈及其派生行；普通家具不登记、不建节点。首个来源 = `CoilLink.HoverBuffs`：只读 `AppliedTier`，悬停的是线圈、未销毁、`AppliedTier` > 1 才输出一条联动 buff（等级=`AppliedTier`，显示 `Lv.N`，N=联动台数、封顶 5），否则为空（行隐藏，弹窗和现在一模一样）。显隐【实现裁定】：buff 行跟随官方名字显隐，不单独判定鼠标是否悬停（单独判定要再加两处挂点并自己同步显隐，反而引入不稳定）；官方对防御设备只在悬停时显示名字，损毁瞬间那一下的短暂显示由"未销毁"条件挡掉。
-   - **两处 Harmony postfix**（`AccessTools.Method` 钉死参数类型，逐类自动装配，各自 try/catch 落 trace、同文只打首条）：① `FurnitureHeadBar.ShowHp(Int32,Int32,Boolean,Int32)`（0x3040070）——第三参 `showName` 为真时当帧反查家具（`showInstanceId` → `AgentModelManager.GetAgentModel` → `logicInstanceId` → `AgentManager.GetAgent` → `Furniture`，任一步失败取空），受理设备才登记头条（登记表键=`bar.Pointer`）并立即写入，**首帧就正确**，没有"先出弹窗再蹦出一行"；② `FurnitureHeadBar.OnLogicUpdate(Single)`（0x303BD10）——每个头条每帧都会调到这里：未登记的一次字典查询即出；登记的头条在名字块可见期间每 0.2 秒至多重取一次内容（档位变化后 0.2 秒内 buff 等级更新）；登记表清扫至多每 2 秒一次（每 64 次调用才读一次时间），头条销毁则登记项移除（节点随头条销毁）。通用规则：内容签名（buff id:等级 以 `|` 相连）与上次相同且行仍在时不写（行被外部销毁则重建重写；写入失败的内容在变化前不重试，不每 0.2 秒重抛一次）；内容由空变非空时建行、由非空变空时隐藏行；格子按 buff 数增减（多出的隐藏不销毁、复用）；非空时**先激活行再写图标、等级文本与排布**（防克隆体自带组件的 OnEnable 回写）；头条被官方转给非受理家具时旧行当场隐藏。
-   - **裁定与退化**：悬停 buff 行**不判总开关**——它是"已生效档位"的只读显示，总开关运行中关掉后 buff 本局仍在（全 mod 现有约定），隐藏行会误报实际状态；开局即关则档位恒 1、无 buff 可显。`ShowHp` 后缀没挂上 → 头条不登记、buff 行不出现；`OnLogicUpdate` 后缀没挂上 → 行在悬停开始那帧正确，但悬停期间不会中途更新。两种退化都不闪。
-   - **一次性取证**：本会话首次悬停到受理设备时（反查成功且为受理设备即打，不依赖 buff 行、也不依赖节点已建——单台线圈无 buff 无节点照样取证）打一条 `[Hover] node layout: showId=… logicId=… cfg=…`（先标明头条与家具，随后是 `Obj_Name` / `Text_Name` 的 rect 宽高、锚点、枢轴、本地缩放，名字的字号、BestFit 开关与上下限、对齐、两个溢出模式、颜色，耐久条顶在名字块本地的 y、图标尺寸/等级字号，末尾附两者各自的组件类型名清单），供实机微调布局常量（图标尺寸 / 字号 / 间距 / 默认间距）；反查家具得空则打一条 `[Hover] resolve fail showId=…`（同文去重）——补丁没挂上时这两种行都不会出现，据此区分；头条 prefab 在加密资源里，布局只能实机量。
-
-**悬停稳定性对照**（spec §5.5）：
-
-| 官方行为 | 对我方节点的影响 |
-|---|---|
-| 重写名字（`SetName`、`SetDisplayName`、`SetCustomName`） | 无，官方只写 `Text_Name` |
-| 悬停进出、掉血降档、切楼层、过场隐藏 | 节点是 `Obj_Name` 子节点，自动同步 |
-| 紧凑样式的透明度与缩放（防御位 `SlotType=10` 头条固定：`Obj_Name` 上 `CanvasGroup` 透明度 0.5、缩放 0.7，`SetTowerDeviceCompactStyle` 0x303F3F0 仅建条时调用一次） | 缩放继承；透明度被行上的 `CanvasGroup`（`ignoreParentGroups`）隔断，图标不随名字变半透明 |
-| 头条销毁、模型重建 | 节点随之销毁，新头条首次显示内容时重建 |
-| 官方标签行（`EnsureTagRow` 0x3038F40，也挂在 `Obj_Name` 下） | 各自独立节点；官方标签行与 buff 行都在名字下方，受理对象日后若出现标签行需实机核对是否重叠 |
-
-**开关**：联动增伤不设开关、常开（`Defense.CoilLinkEnabled` 已于 v1.8.0 发版准备时移除，2026-12-03 作者再次确认「不要开关」）。总开关关闭沿用全 mod 现有约定：巡检停、本局已生效的档位保留、重启后干净，本功能不为它开例外。
-
-**修理规则覆盖（`DeviceRepairRule`，2026-11-29 作者实机反馈：线圈与升级过的沙包点「修理」耐久不涨）**：官方修塔先算材料，算不出来直接返回、不修不提示——`AE_RepairTowerDevice.Run`（0x31B1360）→ `TowerRepairMaterial.BuildCost`（0x29125F0）为空即返回 false。两条算料路都按设备配置 ID 查官方表：启用修理零件（GlobalSetting「TowerDeviceRepairPartItemId」.Params1 > 0）时 `GetUnits`（0x2913890）查「TowerDeviceRepairHpPerUnit」.Params3（「id:每件回耐久;…」），表 miss 按 0 件；未启用时 `ConfigManager.FindTowerDeviceRecipe`（0x2FE9200，唯一调用方即官方修理算料）按「产物→设备」查配方，派生等级行无对应产物必 miss。本 mod 注入的行（箭塔 99005、线圈 99006、派生等级行 99112..99155）全没登记——与咬伤规则（§2.7 fixwave6B）同一类问题。修法同套路：① GuardTicker 每 2 秒把本 mod 设备与派生行 id 幂等追加进 HpPerUnit 表（派生行照抄基础设备的值；箭塔/线圈取电锯 36004 的值——作者定；官方静态缓存检测原串变化后自动重析）；② `FindTowerDeviceRecipe` postfix：派生行查不到时返回基础设备的配方。与经验开关无关（可修理性不归 XP 门）。启动打一条 `[Repair] rule partItemId=… hpPerUnit="…" costRatio="…"` 取证，登记后打 `[Repair] hpPerUnit +N 条`。
-
-### 2.10 功能 8：新防御设备「光棱塔」+ 接力支援网 + 扩散（2026-12-01 实现，2026-12-03 重做）
-
-Spec：`docs/superpowers/specs/2026-12-01-prism-tower-design.md`（含原版机制证据与 6 张示意图）；现行设计方案汇总（与磁暴线圈对照）：`docs/superpowers/specs/2026-12-03-defense-towers-design.md`。设备 99007（ResName `P_PrismTower`，防线 Lv4，配方铁皮×3+木片+碎玻璃×4）。
-
-**数值与模型**：攻 40 / 间隔 1.8 s / 射程 6（单塔基础值；每座支援塔 +0.75 格、满配 12，`PrismForward` 每发临时写入）/ 单体 / HP 150 / 待机耗电 5 / 每发 40（支援塔每次支援另扣 20）/ 全部僵尸可咬。模型走 AssetBundle（Ska-Ara《Red Alert 2 - Allied Prism tower》，CC BY 4.0，三处 README 署名；bundle `endlessguard_prism` 5.1 MB，入库同线圈）：总高归一 4.2 m、安装缩放 0.50（世界高 2.1 m，底座直径 0.96 m 恰在一格内）。prefab 五节点 `Body / HeadLower / PillarGlass / MirrorRig(MirrorFrame, MirrorGlass)`——打包时（`PrismTowerBundle.Build`）按 y 切分：1002 在 2.9、1003 在 2.5，面数断言 288/132；镜组绕 Y 10°/s 旋转，螺栓环 / 标志环 / 玻璃柱静止。实证坑：Unity 的 Collada 导入把**第一个 instance_geometry 的网格挂在导入根自身上**（带 unit / up-axis 缩放旋转），导入根不能当容器销毁；dae 原始坐标的横向缩放只有纵向的 66%，底座尺寸要按导入后的包围盒量（DumpParts：Body r 0.962、MirrorFrame 2.899~4.200、MirrorGlass 3.327~4.143）。
-
-**原版机制**（rulesmd.ini + ModEnc，spec §2）：单塔单体直线光束（`[PrismShot]` 120 / ROF 45 / Range 8，无 CellSpread）；支援合束——主塔开火时，副武器射程（=主射程）内最多 `PrismSupportMax=8` 座同类塔向主塔炮口发支援光束（零伤害），支援塔 `PrismSupportDelay` 帧内不能开火、不能支援；伤害 = 主武器 × (1 + 支援塔数 × `PrismSupportModifier` 150%)，线性加算、不链式。原版**无**合束增粗与溅射（散射是光棱坦克三星 `[SuperComet]` 的能力）——增粗与扩散是本 mod 扩展【作者决议】；接力支援、攻速与射程递增是 2026-12-03 的 mod 扩展（原版不链式）。
-
-**攻击方式【作者决议】**：每发实时判定，不是线圈的常驻档位。`PrismForward.PrismFirePatch`（Harmony prefix / postfix / finalizer）挂 `TowerCombatManager.FireDevice`，与功能 5 的 `FireDevicePatch` 同方法、**不挂顺序属性**（光棱塔不在经验名单，另一个补丁读到的 Attack 只影响被 `Award` 丢弃的 xp；`DeviceFired` 由 `ArrowTowerFx` 按家具 id 忽略；无目标跳过时另一个 prefix 的状态无害）：
-- prefix（2026-12-03 重做：一座塔一个计时器，支援也算攻击）：非光棱塔一次比较即出；总开关关 → 放行（光棱塔自身不设开关，2026-12-03 作者决议：注入、模型、支援网一律常开）；否则 ① 接力选网——全部其他光棱塔为候选，`PrismForwardMath.PickNetwork` 从主塔逐层外扩：先收直连的（每跳水平 ≤ 5 格且同层 |Δy|≤1.5，按离主塔由近到远），不满 8 座再从已入选的塔往外接，满 8 或连不出去即停，每座记下「上家」（直连 = 主塔，接力 = 它连着的那座塔）；② 射程内没丧尸 → 返回 false 跳过原方法（官方空放照样调 `FireDevice`，不拦的话整张网会被空放轮着清掉计时器）；③ 主塔与每座支援塔都重新走一个攻击间隔：冷却 = 各自间隔 × (1 − 5%N)，主塔读官方刚重掷的 `CurrentIntervalSeconds`，支援塔先调官方 `RerollAttackInterval()` 再预置计时器（每座拿新的随机间隔，主塔才会轮换）；支援塔各扣 `PowerCostPerHit × 0.5 × (1 − 官方 2 组电费折扣)`，直调 `PowerManager.ConsumeStoredPower` + `TowerDeviceComponent.RecordFireConsumption(CombatClockSeconds, 电费)`（战斗面板统计）；④ 置主目标捕获窗口（原方法执行期间第一次 `Zombie.TakeHpDamage` 的丧尸即主目标，`PrismHitCapturePatch`；**`aliveIds` 是全场存活清单不是受击目标**，首版取 `aliveIds[0]` 实机把光束 / 光波 / 扩散画到了远处丧尸身上，2026-12-02 修正；未捕获 = 闪避 / 无命中，本发不扩散不显示）；⑤ 最后两句临时写 `AttackRangeSqr = Range(N)²`、`Attack = Round(40×(1+1.5N))`（AwayFromZero）。N=0 的发不碰计时器、不写射程。没有独立的支援锁定（首版的锁定表 + −0.1 s 余量已删）。
-- postfix（原方法正常返回）：N≥2 时对命中点 2 格内、同层、非主目标的丧尸各调一次 `Zombie.TakeHpDamage(Round(合束攻击力×(30%+5%N)))`（N=2 时 40%、N=8 时 70%；固定值、不过护甲、不含天赋——作者 2026-12-03 定），发 `PrismFired`（载荷 `PrismFireEvent`，回收对象，处理器当帧拷贝）。扩散命中的表现同步：扣血后直调 `TowerDefenseShowManager.OnDeviceFired(设备 showId, 丧尸 showId, 受击后 HP/MaxHP)`——它是官方 `FireDevice` 每次扣血后所发 35004 通知的唯一处理者，血条 / 受击反馈 / 音效都靠它，而 `Zombie.TakeHpDamage` 自身只改 HP 字段（首版只扣血，圈内丧尸血条不动，实机「扩散没生效」）。不走 `NotifyGlobal<long,long,float>`：interop 泛型调用与 2026-12-02 夜的全局音量事故时间吻合，不再用。
-- 命中音效 `PrismHitSoundPatch`（`TowerDefenseShowManager.PlayStrikeFx` postfix）：官方命中音按设备 ID 只认尖刺 / 电网 / 电锯，mod ID 走默认分支静默；光棱塔命中后调官方 `PlayDeviceHitSfx(电网)` 复用其选音 / 节流 / 音量（游戏音频库无光束类音效，取电网命中音）。
-- `Attack` / `AttackRangeSqr` 还原双落点：postfix 在扩散 / 事件之前幂等还原并清 `_pending`（正常路径）；finalizer 兜底（任何路径都跑，含原方法抛异常——Harmony 此时只跑 finalizer；本仓库此前无 finalizer 先例，IL2CPP 运行时未实证，不把还原只押在它身上）。prefix 首行 `if (_pending) return true` 防上一发未还原或嵌套调用覆盖 `_baseAttack`。实机对账：`fire N=1 atk 40→100` 的下一行 base 必须回到 40。
-- 官方计时器实证（11-19 build `TickDevices` 0x2910270；2026-12-03 反汇编更正）：设备每 0.25 s 巡检一次，`AttackTimerSeconds`(+0x7C) 是**自上次开火起已过秒数**——每轮 `[rbx+7C] += dt`，够 `CurrentIntervalSeconds`（`RerollAttackInterval` 0x30CB2B0 = 配置间隔 × `RandomFloat(0.8, 1.2)` × (1 − 天赋)，只写 +0x80）就减掉阈值、重掷、`FireDevice`，最多 4 发追帧；**调用前不看有没有目标**；电网供电时阈值 = 间隔，备用电时 ×2。所以「下一次开火提前到 间隔×(1−c)」= 把计时器预置成 间隔×c。（旧文「`[rbx+7C]-=dt`」方向记反，「被跳过的塔丢一整发」的结论不变。）
-
-**特效**（`ModShared/PrismFxGeo / PrismFxRig / PrismFxPainter`，离线自测 `EGPrismSelfTest` 共用同一份源码：几何断言 + 标定相机 28 帧 + `prism_review.py` 与原版并排审核图）：待机镜组旋转（节点经 `Finalize` 归入 `State01`，按名递归找，`Transform.Find` 实机落空）+ 能量柱辉光 / 镜面辉光片 additive 透明度呼吸（周期 2 s，警戒幅度 +50%；暗玻璃上只改反照率看不出变化，实机修正）+ 玻璃材质 `_BaseColor` 亮度在 [0.8,1.0] 同步呼吸（LDR 下不能超 1）；开火 0.5 s = 充能 0.08（竖直细光束自底座升到出射点 + 塔顶闪白）→ 主光束 0.27（三层直线 8%/4%/1.5% 塔高、宽度 ×(1+0.15N)、屏幕最小 8/4/2 px；支援光束由主塔统一画；命中闪白 ZTest Always 盖在躯干上）→ 收束 0.15；N≥2 时贴地冲击光波（0.35 s 外缘半径 0.2→2 格 = 判定半径，亮环贴外缘；自测断言终态世界半径 = 判定半径）+ 散射光束（宽=核心 30%，0.12 s）；开火时镜组锁角。网格对象一次性创建、每帧原地重填（线圈版每帧 new Mesh）。
-
-**六件事**：`ModDevices.Prism` 登记（图标落盘 / 被咬 / 修理规则自动覆盖）；表注入成功当拍即 `PrismTowerModel.Arm()`（不等下一 tick）、`DeviceModel.Finalize`（罩体 2.0×4.2×2.0 局部）、`ArrowTowerModel.SupplyCore` 分流、`PrismTowerModel` 含退菜单后资源回收自愈（同线圈）。不进经验名单，不注册悬停 buff 来源。悬停名字与 Alt 选中由 `ModDeviceHover`（`Furniture.CanShowOnHit` postfix）放行：官方只在「配置行绑定了家具事件 / 剧情激活 / 操作按钮非空」时才显示，mod 设备没有事件，光棱塔满血时唯一常驻按钮是「移植藤蔓」，装上后按钮消失即永不显示（实机根因，2026-12-03；箭塔 / 线圈装藤蔓同病）。
-
-**实机验证（2026-12-03，作者确认）**：装藤蔓后悬浮名字与耐久条恢复；合束 N=6 满编、主塔轮换；射程 9 生效（命中在 7.5~8 格）；扩散扣血 `diffusion dmg=160 … hp 1170→1010`；命中音效。六件事中修理 / 被咬 / 搬动拆除未逐项回报，无异常报告。离线：单测 222/222、编译 0 错误、离线自测 PASS、线圈自测回归 PASS。
-  上列为当日**旧锁定版**（射程 9 直连 + 支援锁定）的结果；同日随后按作者决议改为接力支援网 + 单一计时器（见上）。**新模型实机（2026-12-03 22:24，7 塔对尸潮）**：trace 实证 `fire … N=6 atk 40→400 rng=10.5 supCost=20×6`，12 发间隔 1.03 / 1.28 s（名义 1.8 s × 0.7 = 1.26 s 落在 0.25 s 巡检档上；旧版约 1.45 s），扩散 `dmg=240`（= 400 × 60%），全程无 `idle`、无 `prefix:` / `spend:` 告警。**没验到的**：主塔轮换与接力光束——该场其余 6 塔耐久不足、随后断电，自己开不了火，12 发全由同一座塔当主塔（作者确认是塔的状态，不是机制）。自证行：`[Prism] fire … N=<n> atk 40→<合束> rng=<射程> supCost=<每座电费>×<n> sup=[…]`、`[Prism] idle …`（射程内无丧尸、不当主塔）。
+磁暴线圈、光棱塔及其联动增伤、接力支援网、扩散、模型、特效与悬停 buff 行已于 2026-12-04 迁至独立 mod「红警防线」（`survivallog-mods/RedAlertTowers`，工程 `SurvivalLog.RedAlertTowers`）。设计见该仓 `SurvivalLog.RedAlertTowers/DESIGN.md` 与 `docs/superpowers/specs/`。两个 mod 的公共代码与同装纪律见红警仓的 `DefenseShared/` 与 `docs/adr/0002-shared-defense-code-as-source-copies.md`。
 
 ## 3. 代码结构（规划，实现时落地）
 
@@ -236,20 +170,9 @@ Spec：`docs/superpowers/specs/2026-12-01-prism-tower-design.md`（含原版机�
 | `ArrowTower.cs` | 功能 6：99005 四表注入 + 防线 Lv4 解锁登记（幂等+哨兵重放） |
 | `ArrowTowerModel.cs` | 功能 6：程序化木塔 prefab + LoadGameObject×3 postfix 供货（spike 结论在类头） |
 | `ArrowTowerFx.cs` / `ArrowTowerFxMath.cs` | 功能 6：索敌动画/后坐/追踪箭矢逐帧层 + 其纯函数内核（单测直测） |
-| `CoilLinkMath.cs` | 功能 7 纯数值内核：在场台数→档位→倍率/含 buff 攻击力（零游戏依赖，单测直测 28 项） |
-| `CoilLink.cs` | 功能 7 运行时：2s 巡检、`AppliedTier` 档位状态、写配置行、调官方 `OnInit` 重读、行/组件漂移核对、收敛熔断、trace；联动悬停内容来源 `HoverBuffs` |
-| `DeviceHoverContent.cs` | 功能 7 悬停内容来源注册表：`Register(Provider)` / `IsCandidate` / `Build`（输入家具 → 若干 buff 条目，图标 + 等级） |
-| `HoverIcons.cs` | 悬停 buff 图标：内嵌 PNG 首次取用解码成 Sprite（缺失/解码失败返回 null 并落 trace） |
-| `DeviceHoverRow.cs` | buff 图标行的节点构建与排布：行/格子/图标节点、等级文本克隆、耐久条顶实测与居中、布局常量 |
-| `DeviceHeadBarExt.cs` | 功能 7 弹窗扩展：`FurnitureHeadBar.ShowHp` / `OnLogicUpdate` 两处 postfix + 自有 buff 图标行（`EG_HoverBuff`，`Obj_Name` 子节点）的登记/刷新/清理 + 一次性布局取证 trace |
-| `DeviceRepairRule.cs` | 修理规则覆盖：本 mod 设备与派生行 id 追加进官方 HpPerUnit 表（每 2s 幂等复核）+ `ConfigManager.FindTowerDeviceRecipe` postfix（派生行回退基础设备配方）+ 一次性规则取证 trace |
-| `PrismTower.cs` | 功能 8：99007 四表注入 + 防线 Lv4 解锁（幂等+哨兵重放） |
-| `PrismTowerModel.cs` | 功能 8：bundle prefab 供应（LoadGameObject postfix 分流）、按节点名绑 URP Lit、根契约、挂特效、退菜单后资源自愈 |
-| `PrismTowerFx.cs` | 功能 8：特效组件（镜组旋转 / 呼吸 / 警戒扫描 / 订阅 PrismFired 画开火） |
-| `PrismForward.cs` / `PrismFireEvent.cs` | 功能 8：FireDevice prefix/postfix/finalizer（接力选网、无目标跳过、合束写 Attack / AttackRangeSqr、支援塔扣电与冷却、扩散、事件） |
-| `PrismForwardMath.cs` | 功能 8 纯数值内核：合束 / 扩散比例 / 射程 / 冷却 / 增粗 / 范围判定 / 接力选网（单测 60） |
-| `ModShared/PrismFxGeo.cs` / `PrismFxRig.cs` / `PrismFxPainter.cs` | 功能 8 共享特效源码：直线光束点列 / 光波环 / 台架 / 绘制器（离线自测与运行时共用） |
 | `ModShared\WelcomeTip.cs` | 共享源码（csproj 链入，套件统一防盗署名） |
+| `DefenseShared/` | 与红警仓逐字节相同的公共代码（改动源是红警仓），7 个源文件 + 1 个单测：`DefenseHost.cs`（宿主注入点）、`ModDevices.cs` / `ModDevices.Icons.cs`（设备登记表、图标落盘）、`DeviceModel.cs`（模型根契约）、`ModDeviceHover.cs`（悬停名字放行）、`DeviceRepairRule.cs`（修理算料表覆盖）、`DeviceModelHeal.cs`（失联模型自愈，由 `ArrowTower.OnStep` 在表注入全绿后调用）、`ModDevices.Tests.cs`（单测） |
+| `DeviceXpRepairRule.cs` | 派生等级行的修理条目与配方回退 |
 
 ## 4. 配置项（com.local.survivallog.endlessguard.cfg）
 
@@ -268,7 +191,7 @@ Spec：`docs/superpowers/specs/2026-12-01-prism-tower-design.md`（含原版机�
 | `Defense.TowerRangeStep` | 0.55 | 箭塔射程每级 +格数（箭塔 HP 步长 0.15 与减伤 1.0 为 §4.1 裁定值，不入 cfg） |
 | `Defense.ShowLevel` | true | 悬停等级显示（Task 9 绑定） |
 
-不设开关、常开（只受总开关约束）：箭塔、磁暴线圈、光棱塔三台设备（注入 + 模型 + 特效）及其联动增伤、接力支援网。`Defense.ArrowTowerEnabled`、`Defense.TeslaCoilEnabled`、`Defense.CoilLinkEnabled`、`Defense.PrismTowerEnabled`、`Defense.PrismForwardingEnabled` 均已撤除（线圈联动 2026-12-02，其余 2026-12-03；作者决议「不要开关，装上即生效，不喜欢就卸载」），cfg 文件里残留的旧键 BepInEx 自动忽略。
+不设开关、常开（只受总开关约束）：箭塔（注入 + 模型 + 特效）。`Defense.ArrowTowerEnabled`、`Defense.TeslaCoilEnabled`、`Defense.CoilLinkEnabled`、`Defense.PrismTowerEnabled`、`Defense.PrismForwardingEnabled` 均已撤除（线圈联动 2026-12-02，其余 2026-12-03；作者决议「不要开关，装上即生效，不喜欢就卸载」），cfg 文件里残留的旧键 BepInEx 自动忽略。
 
 剥倒计时 tag 无条件执行、物资份数完全按官方"探索物资"难度档（2026-10-25 作者定案：StripPendingFallTags/RichnessStep 撤除）；旧 cfg 文件里的孤儿键 BepInEx 自动忽略，无需手清。
 
@@ -317,13 +240,9 @@ Spec：`docs/superpowers/specs/2026-12-01-prism-tower-design.md`（含原版机�
   - 兜底（如需）：`ExploreDiscoveryTools::GetDiscoveryLv`（0x2825E80）/ `_registryLoaded` 静态字段重载
   - 功能 5 四锚点（2026-10-30，签名钉死见 DeviceXpRuntime 类头）：prefix `FurnitureDurabilityComponent::TakeDamage(Int32,Boolean,String,Boolean)`；postfix `TowerCombatManager::FireDevice(Furniture,TowerDeviceComponent,IReadOnlyList<Int64>)` / `TowerCombatManager::ApplyZombieBite(Zombie)` / `TowerCombatManager::HitZombieByWreck(Furniture,Zombie,Int32,Boolean)`
   - 功能 5 悬停：postfix `Furniture::PushTowerDeviceHoverName(Boolean)`（0x306AAB0，10-23 RVA）
+  - 功能 6 悬停名字放行：postfix `Furniture::CanShowOnHit()`（RVA 见 `DefenseShared\ModDeviceHover.cs` 类头；箭塔移植藤蔓后的悬停名字放行，ChangeLog「未定号」节的悬浮修复靠它）
   - 功能 6 模型供货：postfix `BattleResource::LoadGameObject` ×3 重载（现行 RVA 见 ArrowTowerModel 类头 spike 结论；10-23 gamekb 的 0x2EE3910 已漂移）
-  - 功能 7 悬停：postfix `FurnitureHeadBar::ShowHp(Int32,Int32,Boolean,Int32)`（0x3040070，**实机 11-26 构建 RVA**）
-  - 功能 7 悬停：postfix `FurnitureHeadBar::OnLogicUpdate(Single)`（0x303BD10，**实机 11-26 构建 RVA**）
   - 修理规则覆盖：postfix `ConfigManager::FindTowerDeviceRecipe(Int32)`（0x2FE9200，**实机 11-26 构建 RVA**；全游戏唯一调用方＝官方修理算料）；数据注入 GlobalSetting「TowerDeviceRepairHpPerUnit」.Params3（追加本 mod 设备与派生行）
-  - 功能 7 非挂点调用：`TowerDeviceComponent::OnInit(Int32)`（0x30CC820，实机 11-26 构建 RVA；官方公开方法，由 `CoilLink` 巡检直接调用重快照组件攻击力，不走 Harmony）
-  - 功能 8 开火补丁：prefix / postfix / finalizer `TowerCombatManager::FireDevice(Furniture,TowerDeviceComponent,IReadOnlyList<Int64>)`（与功能 5 的 FireDevicePatch 同方法，第二个补丁；不挂顺序属性，顺序无关已论证，见 PrismForward 类头）
-  - 功能 8 非挂点调用：`Zombie::TakeHpDamage(Int32)`（扩散伤害直调，不挂不改）；`TowerCombatManager::TickDevices`（0x2910270，11-19 build）只读实证：计时器往上加、调 `FireDevice` 前不看目标；2026-12-03 起另直调 `TowerDeviceComponent::RerollAttackInterval()`、`PowerManager::ConsumeStoredPower(Single)`（static `GetPowerCostGroupRatio`）、`TowerDeviceComponent::RecordFireConsumption(Single,Single)`（支援塔的冷却与电费）
 - **沦陷链地址**：ApplyFallenMapPoints 0x2649140 / RecomputeTier 0x265BB80 / OnDayChanged 0x26586F0 / OnCasualDayChanged 0x26578C0 / TrySealTradeAccess 0x2665FC0 / IsCampFallen 0x2654390
 - **洞察/刷货链地址**：ExploreDiscoveryTools.GetDiscoveryLv 0x2825E80 / EnsureRegistry 0x2825710 / GetInsightMapForCard 0x2826440；FurnitureLootManager.RefreshForCurrentMap 0x26D2DC0 / AppendDiscoveryWave 0x26D1BB0；GroundLootManager.RollAndSpawn 0x26E9D20 / SpawnForCurrentMap 0x26E9F50 / SpawnOneAnchor 0x26EA440；FurnitureLootTools.FillRandomLoot 0x283D600；DifficultyTools.RollExploreLootCopies 0x31BC080
 - **字段偏移**：GameSaveData.FallenMapPointIds @0xE0（List\<Int32\>，访问器内联属正常）；Config_Furniture：LootRandomGroupId@0x128 / P1-P4 角色变体池 0x12C-0x138 / LootRandomCount@0x13C
@@ -349,9 +268,10 @@ Spec：`docs/superpowers/specs/2026-12-01-prism-tower-design.md`（含原版机�
 - 2026-11-29 实机验证反馈两项修复：① 联动行文案改为相对原伤害的总量（2 台 120% / 3 台 150% / 4 台 200% / 5 台 300%，作者更正，推翻此前「+增量」写法；spec §5.3 同步）；② 修理规则覆盖 `DeviceRepairRule`（线圈、箭塔与升级设备点「修理」耐久不涨，机制见 §2.9 末）。
 - 2026-11-29 悬停联动 buff 改为图标显示（作者实机反馈：后期会叠加其他状态/buff，悬浮大字观感差）：文本节点 `EG_HoverExt` 换成 buff 图标行 `EG_HoverBuff`（单个图标 + `Lv.N`，不画档位格，排在名字与耐久条之间），内容来源改为输出 buff 条目（`HoverBuff`）；`CoilLinkMath` 去掉百分比/文案函数（单测 28/28）；新增 `HoverIcons` 与内嵌图标 `eg_buff_coil_link.png`（占位图，换文件即换图）；csproj 补 interop 引用 `UnityEngine.ImageConversionModule`。作者 2026-11-29 实机确认显示正常。布局常量：图标 28 / 字号 20 / 名字文字底到耐久条顶间距 55（行中心 −37.5；settled 取证实测耐久条顶在名字块本地 −63.38、`Obj_Hp` 192×29，常量推算 −65，偏差 1.6）。首次实机（22:35）暴露两点并已修：① `Texture2D.LoadImage` 在本机 interop 下 JIT 失败（`ReadOnlySpan<T>.GetPinnableReference` 签名不一致），改走 `LoadImage_Injected` 直调；② `Obj_Hp` 容器顶边在名字上方（实测 +14.57），耐久条顶改量 `Img_HpValue`。第二次实机（22:44）悬停即闪退：直调 `LoadImage_Injected` 时首参误传 il2cpp 托管指针 `Pointer`，原生层当 `Texture2D*` 解引用 → AccessViolation（`ErrorLog.log` 栈顶）；该 icall 走委托直调，官方包装传的是 `MarshalledUnityObject.MarshalNotNull(tex)`=原生指针 `m_CachedPtr`（反汇编实证 `MarshalNotNull` = `mov rax,[rcx+0x10]`），已改传 `m_CachedPtr`。同轮：行位置改为常量（运行时实测 `Obj_Hp`/`Img_HpValue` 顶边均为 +14.56，不可用），取证 trace 增加 show/settled 两条并带血条节点矩形（`HpGeometry`），供调 `HpGap`；其余全部 interop 调用已用 Cecil 逐个核过，只有 `LoadImage` 一条走 icall 委托路径。
 
-- 2026-12-01 功能 8（光棱塔 + 支援合束 + 扩散）落地（机制见 §2.10）：spec `docs/superpowers/specs/2026-12-01-prism-tower-design.md`、计划 `docs/superpowers/plans/2026-12-01-prism-tower.md`；bundle `endlessguard_prism` 入库（同线圈）；新增 cfg ×2；csproj 链入共享源码 PrismFx×3；`TeslaFxRig.PixelSize` 改 internal；`selftest.ps1` 加 `-Method`；三处 README 补 Ska-Ara 署名（线圈此前缺失，一并补）。**实机验证待作者执行**。
+- 2026-12-01 功能 8（光棱塔 + 支援合束 + 扩散）落地（机制见红警仓 `SurvivalLog.RedAlertTowers/DESIGN.md` §2.2；本条所列 spec、计划、源码、模型包与自测脚本已于 2026-12-04 随功能迁至红警仓 `survivallog-mods/RedAlertTowers`，下列路径相对该仓）：spec `docs/superpowers/specs/2026-12-01-prism-tower-design.md`、计划 `docs/superpowers/plans/2026-12-01-prism-tower.md`；bundle `endlessguard_prism` 入库（同线圈）；新增 cfg ×2；csproj 链入共享源码 PrismFx×3；`TeslaFxRig.PixelSize` 改 internal；`selftest.ps1` 加 `-Method`；三处 README 补 Ska-Ara 署名（线圈此前缺失，一并补）。**实机验证待作者执行**。
 - 2026-12-03 功能 8 机制重做（作者决议）：接力支援（每跳 ≤ 5 格、同层、整网 ≤ 8 座）取代「射程内直连 + 支援锁定」；一座塔一个计时器（支援也算攻击），删锁定表；射程内无目标不当主塔；射程 6 + 0.75×N（满配 12，每发临时写 `AttackRangeSqr`）、冷却 ×(1 − 5%N)、扩散 30%+5%×N；单发 40、支援塔每次 20、待机 5；数值内核单测 60、离线全量单测 246/246、编译 0 错误。实机数值已验（射程 / 攻速 / 扩散 / 支援耗电，见 §2.10）；主塔轮换与接力光束待塔修好、供电恢复后再验。
 - 2026-12-03 合并 feat/prism-tower 进 main 后，按作者决议「不要开关，安装 mod 就生效，不喜欢就卸载」移除全部防御设备开关：`Defense.PrismTowerEnabled`、`Defense.PrismForwardingEnabled`、`Defense.ArrowTowerEnabled`、`Defense.TeslaCoilEnabled`（注入、模型、特效、支援网一律常开，只受总开关约束）；同批清掉 v1.8.0 遗留的 `Defense.CoilLinkEnabled` 文档与注释残留。单测 246/246、编译 0 错误。
+- 2026-12-04 拆分：磁暴线圈、光棱塔及其联动增伤、接力支援网、扩散、模型、特效与悬停 buff 行迁至独立 mod「红警防线」（仓库 `survivallog-mods/RedAlertTowers`，工程 `SurvivalLog.RedAlertTowers`），本仓只保留永不沦陷、拾遗规划、设备经验升级与箭塔（迁出说明见 §2.9）；机制文字见红警仓 `SurvivalLog.RedAlertTowers/DESIGN.md` §2.1、§2.2。线圈开火管线（原在 `DeviceXpRuntime`）与「被全部僵尸咬」规则已随线圈 / 光棱塔迁到红警仓。修理规则拆成两处：共享的 `DefenseShared/DeviceRepairRule` 现在只管本 mod 登记的设备（本仓即箭塔），派生等级行的修理条目与配方回退在本仓 `DeviceXpRepairRule.cs`。三条纪律（拆分方案 §8.2，日后加功能照此办）：① 各管各的——设备 ID、图标文件名、UI 节点名、数据路径互不重叠；② 对官方共享表只做「判缺追加」——读当前值 → 只补自己缺的 → 写回，不整体重写，不记「原值」后回写；③ 补丁只放行、只追加，不抢写返回值。ID 段约定（拆分方案 §8.3）：99005 箭塔与 99112–99155 派生等级行归本仓；99006 起的 9900x / 990xx 归红警系列（99006 线圈、99007 光棱塔，新设施顺延）；99162 起预留给红警系列日后的派生等级行；992xx 留给本仓日后的自有设备（不占 9900x）。`DefenseShared/`（7 个源文件 + 1 个单测）两个仓逐字节相同、各自编译进自己的 dll，公共文件不引用任一 mod 的入口类：改动源是红警仓，改完用 `diff -r` 验证两边同步；入套后收进中枢 `suite\ModShared`，在此之前不能放进本仓 `ModShared/` 目录（该目录会被同步脚本整体镜像）。拆分方案 `docs/superpowers/specs/2026-12-03-split-red-alert-towers-design.md` 在红警仓；上列 2026-11-29 至 2026-12-03 各条中属于线圈 / 光棱塔的文件、机制与未竟验证均已随迁，以红警仓为准。
 
 ## 10. 防盗署名气泡（套件统一）
 
