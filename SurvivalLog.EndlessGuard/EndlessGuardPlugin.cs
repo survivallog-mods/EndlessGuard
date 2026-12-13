@@ -52,7 +52,7 @@ public sealed class EndlessGuardPlugin : BasePlugin
         Enabled = Config.Bind("General", "Enabled", true, "总开关：false=全部功能还原官方（本局已生效的改动保留，重启后完全干净）。");
         PreventNewFalls = Config.Bind("Fall", "PreventNewFalls", true, "拦截全部新沦陷（三模式通吃）。");
         RestoreFallenPoints = Config.Bind("Fall", "RestoreFallenPoints", true, "读档后恢复已沦陷的交易点/探险图（营地按剧情链状态区分；恢复例程幂等）。");
-        ExtendScavengePlans = Config.Bind("Plans", "ExtendScavengePlans", true, "注入 11 条拾遗扩展规划（超市·六~十/医院·三~五/学校·三~五，D100-D300）+ 洞察注册表 + 篮子/降档。");
+        ExtendScavengePlans = Config.Bind("Plans", "ExtendScavengePlans", true, "注入 11 条拾遗扩展规划（超市·六~十/医院·三~五/学校·三~五，D50-D150）+ 洞察注册表 + 篮子/降档。");
         GrantPlanId = Config.Bind("Plans", "GrantPlanId", 0, "补授：因注入窗口事故丢失持有的新规划卡 id（如 31606=超市拾遗·六）。设值后进档一次即写入持有名单（不扣点），补完自动清零。0=关闭。");
         GrantPlanIds = Config.Bind("Plans", "GrantPlanIds", "", "补授（多卡版）：逗号分隔的新规划卡 id 列表（如 31607,31633）。进档一次逐卡补入持有名单（不扣点），全部确认后自动清空。");
         ShowLevel = Config.Bind("Defense", "ShowLevel", true, "设备等级随名称显示（升级后名字自动带 Lv.N，如「机械电锯 Lv.3」，全 UI 原生）；此项另控制悬停设备时的 trace 进度行（EndlessGuard_trace.txt 的 [XP] hoverinfo，同设备 5 秒一条）。false=关进度行。");

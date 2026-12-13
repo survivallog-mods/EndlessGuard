@@ -12,7 +12,7 @@
 - **永不沦陷**（默认开）：拦截全部新沦陷，纯无尽 / 剧情无尽 / 休闲三模式通用。
 - **旧档复活**（默认开）：读档后自动恢复已沦陷的交易点 / 探险图，无人机交易入口随之回来；已进入撤离剧情链的营地带剧情状态，保持不动（保剧情一致性）。
 - **倒计时清场**（默认开）：地图上挂着的沦陷倒计时全部清掉，重开地图即消失。
-- **11 条拾遗系列新规划**（默认开）：超市拾遗·六~十、医院踏勘·三~五、学校摸排·三~五，第 100 天起每 20 天解锁一条（D100~D300），全买共 494 生存点；每张卡解锁一批新物品，并把官方埋在池子里的高门槛好货降到可解锁。
+- **11 条拾遗系列新规划**（默认开）：超市拾遗·六~十、医院踏勘·三~五、学校摸排·三~五，第 50 天起每 10 天解锁一条（D50~D150），全买共 494 生存点；每张卡解锁一批新物品，并把官方埋在池子里的高门槛好货降到可解锁。
 - **越买越富**：探索物资数量 = 存档"探索物资"难度档位 + 每张已购新卡 +0.3 期望份数（步长可调，0=纯官方难度）；标准难度下超市五张买满约每件 2.5 份。
 - **购买通道说明**：新规划不在每日三选一的随机池里，通过「自选规划」列表上架购买（与本套件 PlanPick 同装即出现在其目录中）；不装 PlanPick 时，前三项功能照常，新规划无处可买。
 
@@ -41,7 +41,7 @@
 | Fall.PreventNewFalls | true | 拦截全部新沦陷（三模式通吃） |
 | Fall.RestoreFallenPoints | true | 读档后恢复已沦陷的交易点/探险图（营地除外，重复读档安全） |
 | Fall.StripPendingFallTags | true | 剥掉沦陷倒计时 tag（内部读不到自动跳过，不影响其他功能） |
-| Plans.ExtendScavengePlans | true | 注入 11 条拾遗扩展规划（超市·六~十/医院·三~五/学校·三~五，D100-D300） |
+| Plans.ExtendScavengePlans | true | 注入 11 条拾遗扩展规划（超市·六~十/医院·三~五/学校·三~五，D50-D150） |
 | Plans.RichnessStep | 0.3 | 数量层每张已购新卡的期望份数加成（在官方"探索物资"难度档位之上叠加；0=纯官方难度） |
 
 **图标文件说明**：mod 会在 `SurvivalLog_Data\StreamingAssets\WebUI\Res\Icon\` 写入 `eg_arrow_tower.png`（约 3KB，箭塔包裹专属图标；新增文件，不改动任何现有游戏文件；卸载后残留一个 3KB 无害 png，可手删；目录缺失或写入失败自动退回官方木板图标）。
@@ -54,7 +54,7 @@
 - No more falls (default on): every new fall is blocked in all three endless modes (pure endless / story endless / casual).
 - Old-save revival (default on): fallen trade points and expedition maps come back on save load, including the drone trade entrance; camps already in the evacuation story chain stay fallen.
 - Countdown cleanup (default on): pending fall countdowns on the map are stripped.
-- 11 new scavenge plans (default on): Supermarket VI–X, Hospital III–V, School III–V, one every 20 days from day 100 (D100–D300), 494 survival points in total; each card unlocks new items and lowers officially gated loot to reachable levels.
+- 11 new scavenge plans (default on): Supermarket VI–X, Hospital III–V, School III–V, one every 10 days from day 50 (D50–D150), 494 survival points in total; each card unlocks new items and lowers officially gated loot to reachable levels.
 - Richer loot as you buy: expected copies per item = your save's official explore-loot difficulty + 0.3 per purchased new card (step adjustable; 0 = pure vanilla). At Standard difficulty with all five supermarket cards, roughly 2.5 copies per item.
 - Purchase channel: the new plans are not in the daily random pool; they are listed and bought through the Plan Pick catalog (install the suite's Plan Pick to see them). Without Plan Pick, the first three features still work but the new plans cannot be bought.
 

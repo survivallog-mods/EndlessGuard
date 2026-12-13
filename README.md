@@ -12,7 +12,7 @@
 - **永不沦陷**（默认开）：拦截全部新沦陷，纯无尽 / 剧情无尽 / 休闲三模式通用。
 - **旧档复活**（默认开）：读档后自动恢复已沦陷的交易点 / 探险图，无人机交易入口随之回来；已进入撤离剧情链的营地带剧情状态，保持不动（保剧情一致性）。
 - **倒计时清场**（默认开）：地图上挂着的沦陷倒计时全部清掉，重开地图即消失。
-- **11 条拾遗系列新规划**（默认开）：超市拾遗·六~十、医院踏勘·三~五、学校摸排·三~五，第 100 天起每 20 天解锁一条（D100~D300），全买共 494 生存点；每张卡解锁一批新物品，并把官方埋在池子里的高门槛好货降到可解锁。
+- **11 条拾遗系列新规划**（默认开）：超市拾遗·六~十、医院踏勘·三~五、学校摸排·三~五，第 50 天起每 10 天解锁一条（D50~D150），全买共 494 生存点；每张卡解锁一批新物品，并把官方埋在池子里的高门槛好货降到可解锁。
 - **越买越富**：探索物资数量 = 存档"探索物资"难度档位 + 每张已购新卡 +0.3 期望份数（步长可调，0=纯官方难度）；标准难度下超市五张买满约每件 2.5 份。
 - **购买通道说明**：新规划不在每日三选一的随机池里，通过「自选规划」列表上架购买（与本套件 PlanPick 同装即出现在其目录中）；不装 PlanPick 时，前三项功能照常，新规划无处可买。
 - **设备经验升级**（默认开）：防御设备（沙包 / 尖刺障碍 / 电网 / 机械电锯 / 箭塔）打怪、承伤、击杀都攒经验，逐级变强——武器类攻击 +15%/级、攻速 +8%/级、耐久 +30%/级、受伤 -10%/级；沙包专精血牛（耐久 +25%/级、受伤 -12%/级）；箭塔另加射程 +0.55 格/级。升级瞬间回满血，悬停设备名显示「Lv.N · 升级 x/y」（满级 MAX）。读档 / 修理后 2 秒内自动校准属性（升级不丢）。数据存 mod 本地 JSON，不写游戏存档。
@@ -45,7 +45,7 @@
 | General.Enabled | true | 总开关：false=全部功能还原官方（本局已生效的改动保留，重启后完全干净） |
 | Fall.PreventNewFalls | true | 拦截全部新沦陷（三模式通吃） |
 | Fall.RestoreFallenPoints | true | 读档后恢复已沦陷的交易点/探险图（营地除外，重复读档安全） |
-| Plans.ExtendScavengePlans | true | 注入 11 条拾遗扩展规划（超市·六~十/医院·三~五/学校·三~五，D100-D300） |
+| Plans.ExtendScavengePlans | true | 注入 11 条拾遗扩展规划（超市·六~十/医院·三~五/学校·三~五，D50-D150） |
 | Plans.GrantPlanId | 0 | 补授单张丢失的新规划卡 id，进档一次自动补入（不扣点），补完自动清零；0=关闭 |
 | Plans.GrantPlanIds | （空） | 补授多卡版：逗号分隔的卡 id 列表，逐卡补入，全部确认后自动清空 |
 | Defense.XPEnabled | true | 设备经验升级总开关：false=经验系统整体停用（入账/等级属性/巡检校准/悬停等级全停；已生效属性本局保留，重启读档后还原官方原厂值） |
@@ -72,7 +72,7 @@
 - No more falls (default on): every new fall is blocked in all three endless modes (pure endless / story endless / casual).
 - Old-save revival (default on): fallen trade points and expedition maps come back on save load, including the drone trade entrance; camps already in the evacuation story chain stay fallen.
 - Countdown cleanup (default on): pending fall countdowns on the map are stripped.
-- 11 new scavenge plans (default on): Supermarket VI–X, Hospital III–V, School III–V, one every 20 days from day 100 (D100–D300), 494 survival points in total; each card unlocks new items and lowers officially gated loot to reachable levels.
+- 11 new scavenge plans (default on): Supermarket VI–X, Hospital III–V, School III–V, one every 10 days from day 50 (D50–D150), 494 survival points in total; each card unlocks new items and lowers officially gated loot to reachable levels.
 - Richer loot as you buy: expected copies per item = your save's official explore-loot difficulty + 0.3 per purchased new card (step adjustable; 0 = pure vanilla). At Standard difficulty with all five supermarket cards, roughly 2.5 copies per item.
 - Purchase channel: the new plans are not in the daily random pool; they are listed and bought through the Plan Pick catalog (install the suite's Plan Pick to see them). Without Plan Pick, the first three features still work but the new plans cannot be bought.
 - Device XP leveling (default on): defense devices (sandbag / spike barrier / electric fence / chainsaw / arrow tower) earn XP from shooting, tanking hits and kills, and level up — weapon-class devices gain +15% attack, +8% fire rate, +30% durability and -10% damage taken per level; the sandbag is the HP specialist (+25% durability, -12% damage taken per level); the arrow tower additionally gains +0.55 range tiles per level. Devices heal to full on level-up, and hovering a device shows "Lv.N · x/y" (MAX at cap). Stats are re-calibrated within 2 seconds after loading a save. Level data lives in a mod-local JSON, never in the game save.
