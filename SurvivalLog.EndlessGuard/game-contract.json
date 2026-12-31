@@ -1,0 +1,60 @@
+{
+  "contractSpec": 1,
+  "verifiedGamekb": "",
+  "hooks": [
+    { "type": "GameCore.HotUpdate.Battle.Logic.EndlessManager", "member": "FallMapPoint", "kind": "harmony", "sig": "(GameSaveData,TagManager,int,int,ref string,bool,bool)", "ret": "bool", "why": "拦截无尽/全模式新沦陷（唯一沦陷执行点）" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.EndlessManager", "member": "Initialize", "kind": "harmony", "sig": "(GameSaveData,GameMode)", "why": "读档后恢复非撤离剧情链沦陷点并剥缓刑/封印 tag" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.EndlessManager", "member": "TAG_DEFERRED_FALL_PREFIX", "kind": "reflect-field", "static": true, "why": "读取缓刑倒计时 tag 前缀用于剥除残留 tag" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.SurvivalPlanningComponent", "member": "OnInitBuffs", "kind": "harmony", "sig": "(AgentSave,BuffComponent,bool)", "why": "补授遗失的拾遗扩展卡写入 AgentSave 激活名单" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.ExploreDiscoveryTools", "member": "_mapByCard", "kind": "reflect-field", "static": true, "why": "向卡→图反向字典追加 11 张拾遗卡以打通 AddBuff 购买门" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.FurnitureDurabilityComponent", "member": "TakeDamage", "kind": "harmony", "sig": "(int,bool,string,bool)", "why": "只读观测受击实际掉血记入防御设备承伤经验" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.TowerCombatManager", "member": "FireDevice", "kind": "harmony", "sig": "(Furniture,TowerDeviceComponent,IReadOnlyList<long>)", "why": "观测设备开火/击杀经验并触发箭塔弹道事件" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.TowerCombatManager", "member": "ApplyZombieBite", "kind": "harmony", "sig": "(Zombie)", "why": "观测尖刺障碍受咬反伤记入设备经验" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.TowerCombatManager", "member": "HitZombieByWreck", "kind": "harmony", "sig": "(Furniture,Zombie,int,bool)", "why": "观测防御设备残骸撞尸伤害记入经验" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.Furniture", "member": "PushTowerDeviceHoverName", "kind": "harmony", "sig": "(bool)", "why": "悬停防御设备时按节流输出经验与等级进度 trace" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.Furniture", "member": "CanShowOnHit", "kind": "harmony", "sig": "()", "ret": "bool", "why": "放行已显示且区域解锁的 mod 设备悬停名与 Alt 选中" },
+    { "type": "GameCore.HotUpdate.ConfigManager", "member": "FindTowerDeviceRecipe", "kind": "harmony", "sig": "(int)", "ret": "Config_ProductionList", "why": "派生等级行修理查无配方时回退至基础设备配方" },
+    { "type": "GameCore.HotUpdate.Battle.BattleResource", "member": "LoadGameObject", "kind": "harmony", "sig": "(string)", "ret": "GameObject", "why": "P_Tripo05 资源 miss 时补发箭塔程序化模型（重载 1）" },
+    { "type": "GameCore.HotUpdate.Battle.BattleResource", "member": "LoadGameObject", "kind": "harmony", "sig": "(string,GameObject,bool)", "ret": "GameObject", "why": "P_Tripo05 资源 miss 时补发箭塔程序化模型（重载 2）" },
+    { "type": "GameCore.HotUpdate.Battle.BattleResource", "member": "LoadGameObject", "kind": "harmony", "sig": "(string,GameObject,Vector3,Vector3,Vector3)", "ret": "GameObject", "why": "P_Tripo05 资源 miss 时补发箭塔程序化模型（重载 3）" },
+    { "type": "GameCore.HotUpdate.Battle.Show.AgentModelManager", "member": "OnSelectFurnitureShow", "kind": "harmony", "sig": "(long,long)", "why": "箭塔选取链路只读诊断探针" },
+    { "type": "GameCore.HotUpdate.Battle.Show.AgentModelManager", "member": "OnUpdate", "kind": "harmony", "sig": "(float,float)", "why": "场景模型对比与屏幕投点诊断泵" },
+    { "type": "GameCore.HotUpdate.Battle.Show.AgentModelManager", "member": "RefreshAgentColliderByFloor", "kind": "harmony", "sig": "(AgentModel)", "why": "只读观测分层碰撞体启用状态变化" },
+    { "type": "GameCore.HotUpdate.Battle.Show.MouseRaycastService", "member": "GetMouseHits", "kind": "harmony", "sig": "(out RaycastHit[])", "ret": "int", "static": true, "why": "只读观测物理射线命中与碰撞体注册映射" }
+  ],
+  "tables": [
+    { "table": "Config_ConditionSet", "cols": ["ID","Source","TalentNeed","SurvivalToDay","EventTag","EventNoTag","BuffTag","EventTagOr","BuffNeed","SymbolNeed","SymbolNoNeed","NeedFurnitureIds","BagBurnFurnitureIDs","NeedFurnitureObtainable","NeedTrapObtainable"], "invariant": "新造条件行全量列表字段须非空防消费方 NRE，Source 用 PlanLvGate_ 前缀" },
+    { "table": "Config_DefenseLv", "cols": ["Lv","Info_Local","unlock_recipes"], "keys": [4], "watch": ["schema","rowSemantics"], "invariant": "防线 Lv4 工事技师行追加箭塔配方 99005 与解锁说明" },
+    { "table": "Config_EndlessTier", "cols": ["FallMapPoints","StoryFallMapPoints","DroneFallMapPoints"], "invariant": "PreventNewFalls 清空三张沦陷点名表消除 UI 日程显示" },
+    { "table": "Config_Furniture", "cols": "*", "keys": ["36001..36004"], "watch": ["schema","rowSemantics"], "invariant": "注入箭塔 99005 并克隆官方 36001..36004 生成 20 条派生等级行 99112..99155" },
+    { "table": "Config_GlobalSetting", "cols": ["ID","Params1","Params3"], "keys": ["TowerZombieAttackDevice","TowerDeviceRepairHpPerUnit","TowerDeviceRepairPartItemId","TowerDeviceRepairCostRatio"], "watch": ["schema","rowSemantics"], "invariant": "向僵尸咬伤与设备修理规则 Params3 追加箭塔与派生等级行" },
+    { "table": "Config_Item", "cols": "*", "invariant": "注入箭塔包裹 99005（Category=14, TargetFurnitureID=99005, UseAction=100026004）" },
+    { "table": "Config_MapPoint", "cols": ["ID"], "invariant": "读档恢复时遍历地图点清零残留 endless.fall_tier_<id> 计数器" },
+    { "table": "Config_ProductionList", "cols": "*", "invariant": "注入箭塔工作台配方 99005（材料 20005×2+20004+20002）" },
+    { "table": "Config_RandomGroup", "cols": ["ID","IdList","CountList","DiscoverLvList"], "keys": [8006,8009,8010,8014,8017,8018,8024,8026], "watch": ["schema","rowSemantics"], "invariant": "拾遗扩展篮子追加与 9 项官方封印货原门槛校验后降档" },
+    { "table": "Config_Talent", "cols": ["ID","TalentID","Lv","Type","Available","ShowType","Icon","WebIcon","LvUpCost","ConditionSetId","PlayerSelectId","Name","Name_Local","Dec","Dec_Local","IsReget","BuffID"], "keys": [31601], "invariant": "注入 11 张拾遗扩展规划卡（31606..31635），复用 31601 图标" },
+    { "table": "Config_TowerDevice", "cols": "*", "keys": ["36001..36004"], "watch": ["schema","rowSemantics"], "invariant": "注入箭塔 99005 与 20 条派生等级行 99112..99155 战斗数值" }
+  ],
+  "enums": [
+    { "type": "GameCore.HotUpdate.InstanceIdType", "used": ["Furniture"], "why": "失联模型自愈调用 AgentModelManager.CreateFurnitureShow" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.EndlessManager", "used": ["CampStateEvacuated","CampStateLost"], "watchNew": true, "why": "仅跳过撤离剧情链营地（5/6），其余沦陷点均恢复" }
+  ],
+  "assets": {
+    "unitySensitive": true,
+    "shaders": ["Universal Render Pipeline/Simple Lit","Universal Render Pipeline/Lit","Sprites/Default"],
+    "materialProps": ["_BaseColor","_Color","_BaseMap","_MainTex","_Surface","_SrcBlend","_DstBlend","_ZWrite"],
+    "icons": ["Res/Material/UI_Item_Icon_Mat_M_muban.png","Res/Furniture/UI_Item_Icon_Furnit_M_831300316.png"],
+    "risk": "箭塔模型依赖官方 TowerDevice 根契约（ShowState/ModelAnimator/NavMeshObstacle/HeadBar/CenterPoint + State01~04/StateBroken + GameLayer.Furniture）及 URP 不透明材质克隆"
+  },
+  "save": {
+    "types": ["GameCore.HotUpdate.GameSaveData","GameCore.HotUpdate.AgentSave"],
+    "invariants": ["FallenMapPointIds 与 AgentSave.SurvivalPlanningActiveIds 为存档权威字段；升级换派生行写入 AgentConfigId 需卸载前 ResetLevels 还原"]
+  },
+  "chains": [
+    "EndlessManager.FallMapPoint -> FallBlocker Prefix(false) + Config_EndlessTier 三点名表清空 -> 全模式拦沦陷",
+    "EndlessManager.Initialize -> FallRestorer Postfix -> 剔除 FallenMapPointIds + 清 fall_tier + 剥缓刑/封印 tag",
+    "GuardTicker/FastInjectTicker -> ScavengePlans/ArrowTower/DeviceRepairRule/DeviceXpRepairRule -> 内存表注入与 _mapByCard 追加",
+    "BattleResource.LoadGameObject(×3) -> ArrowTowerModel.SupplyCore -> DeviceModel.Finalize + DeviceModelHeal.CreateFurnitureShow 自愈",
+    "TakeDamage/FireDevice/ApplyZombieBite/HitZombieByWreck -> DeviceXpRuntime.Award -> 换派生行 AgentConfigId + OnInit/Durability.Initialize"
+  ]
+}
